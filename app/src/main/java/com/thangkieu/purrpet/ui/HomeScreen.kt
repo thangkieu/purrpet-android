@@ -115,7 +115,7 @@ private fun AddWidget() {
     val context = LocalContext.current
     var refused by remember { mutableStateOf(!canPin(context)) }
     if (refused) {
-        Hint("To add one, hold an empty spot on your home screen, tap Widgets and find Purr Pet.")
+        Hint("To add the widget, hold an empty spot on your home screen, tap Widgets and find Purr Pet.")
     } else {
         Button(onClick = { refused = !pin(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add to home screen") }
     }

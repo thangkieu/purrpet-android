@@ -4,6 +4,7 @@ A small pet that lives on your Android home screen: a cat, a dog, a marimo (a li
 
 - **Care:** tap Feed, Play or Clean on the widget. The ring on each button shows how full that need is. Good days of care make it grow from baby to young to adult.
 - **Company:** tap the pet to stroke it, and it asks how you are.
+- **A surprise:** about one tap in 20, it does a somersault instead of its usual move.
 - **Hide and seek:** now and then Play starts a game. Tap the box, cup or pot you think it hides in.
 - **Gifts:** after a good day a gift waits beside the pet. Tap it, or the bubble over it, to put it in the pet album.
 - **Festive rooms:** the room is decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali. A switch in the widget's settings turns that off.
@@ -40,7 +41,7 @@ The tests go through every species, age and picture by themselves.
 2. Add its pictures. The wall, skirting, floor, rug, big corner piece, string, window and fish bowl's garland are `.webp` files in `drawable-nodpi`. All but the bowl's come in a light and a dark version. Name them, except the window and the bowl's, in `values/drawables.xml` and `values-night/drawables.xml`.
 3. Give its wall colour and pictures in `widgets/PetDecor.kt`, where the compiler asks for them, and update the text of the switch in `widgets/PetSetupActivity.kt`.
 
-To see a room on any day, tap the title "Pet" in the widget's settings seven times, then "Festive room".
+To see a room on any day, tap the title "Pet" in the widget's settings seven times, then "Festive room". "Play the surprise" is there too.
 
 Hari Raya Puasa and Deepavali follow the dates MOM announces, about June each year. Add the new ones to `Gifts` in `core/Gifts.kt`.
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The surprise: a somersault, then a still picture. Three drawings the pet already has, moved by pet_flip. Glance
+  can't animate, so the launcher plays this once by itself, from one widget update.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pet_move"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_flip_stars_once">
+        <ImageView android:src="@drawable/pet_stars" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+    </FrameLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_flip_once">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_flip_before_once">
+                <ImageView android:id="@+id/pet_f0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_flip_air_once">
+                <ImageView android:id="@+id/pet_f1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_flip_after_once">
+                <ImageView android:id="@+id/pet_main" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

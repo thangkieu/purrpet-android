@@ -40,17 +40,22 @@ object PetMoves {
         else -> move.name.lowercase()
     }
 
-    /** Every frame of a move in the order it shows. */
+    /**
+     * Every frame of a move in the order it shows. The surprise has no drawings of its own: it crouches in the calm
+     * picture and rolls in the leap of the run, and the anim files do the rest.
+     */
     fun frames(species: Species, stage: Stage, move: PetMove): List<Int> =
-        ORDER.getValue(move).map { PetArt.named(species, stage, "${fileName(move)}_$it") }
+        if (move == PetMove.Flip) listOf("neutral", "play_2").map { PetArt.named(species, stage, it) }
+        else ORDER.getValue(move).map { PetArt.named(species, stage, "${fileName(move)}_$it") }
 
-    /** The run and the shake have a layout of their own; every other move shows 16 frames at an easy pace. */
+    /** The run, the shake and the surprise have a layout of their own; every other move shows 16 frames at an easy pace. */
     fun layout(move: PetMove): Int = when (move) {
         PetMove.Run -> R.layout.widget_pet_play
         PetMove.Shake -> R.layout.widget_pet_clean
+        PetMove.Flip -> R.layout.widget_pet_flip
         else -> R.layout.widget_pet_move
     }
 
-    /** The first three moves end on the picture for their mood, the others on their own last drawing. */
-    fun endsOnMood(move: PetMove): Boolean = move == PetMove.Eat || move == PetMove.Run || move == PetMove.Shake
+    /** The first move of each button and the surprise end on the picture for their mood, the others on their own last drawing. */
+    fun endsOnMood(move: PetMove): Boolean = move == PetMove.Eat || move == PetMove.Run || move == PetMove.Shake || move == PetMove.Flip
 }

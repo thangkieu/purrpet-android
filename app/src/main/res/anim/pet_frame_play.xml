@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One frame of Play, 80 ms after the one before it. It fades in over that one for 40 ms. That one starts to fade
-     out halfway through, so the pet never turns see-through, and for the last 20 ms one drawing shows by itself.
-     The longest duration here is the time between frames: keep it at 80 and put anything later in a startOffset. -->
+<!-- One frame of Play: on show for 80 ms. The next frame shows the same millisecond this one goes. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
-    <alpha android:duration="80" android:interpolator="@anim/pet_blend_in" android:fromAlpha="0" android:toAlpha="1" />
-    <alpha android:duration="40" android:interpolator="@android:anim/linear_interpolator" android:startOffset="100" android:fromAlpha="1" android:toAlpha="0" />
+    <alpha android:duration="80" android:interpolator="@anim/pet_at_once" android:fromAlpha="0" android:toAlpha="1" />
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="80" android:fromAlpha="1" android:toAlpha="0" />
 </set>

@@ -95,7 +95,7 @@ class PetTest {
                 assertNotEquals(before, p.lastMove)
                 seen += p.lastMove!!
             }
-            assertEquals(PetMove.entries.filter { it.care == c }.toSet(), seen)
+            assertEquals(PetMove.entries.filter { it.care == c }.toSet(), seen - PetMove.Flip)
         }
     }
 
@@ -107,7 +107,7 @@ class PetTest {
         assertEquals(setOf(0, 1, 2), hid.map { it.hiding!!.place }.toSet())
         // Play counts from the first tap, and the pet doesn't move while it hides.
         assertTrue(hid.all { it.fun_ == 20 + PetConfig.PLAY && it.justMoved(noon) == null && it.playedOrCleanedOnDay })
-        assertTrue(some.filter { it.hiding == null }.all { it.justMoved(noon)?.care == Care.Play })
+        assertTrue(some.filter { it.hiding == null }.all { it.justMoved(noon)?.care == Care.Play || it.justMoved(noon) == PetMove.Flip })
         // Not on a narrow widget, at night, for the other buttons, or twice in a row.
         assertTrue(plays(pet(), noon, false).all { it.hiding == null })
         val night = at(2026, 12, 22, 23)
@@ -144,8 +144,28 @@ class PetTest {
     }
 
     @Test fun aStrokeRollsItOverOrGetsAHeart() {
-        val seen = (0 until 30).map { pet().stroke(noon, zone, Random(it)).lastMove }.toSet()
+        val seen = (0 until 30).map { pet().copy(lastMove = PetMove.Flip).stroke(noon, zone, Random(it)).lastMove }.toSet()
         assertEquals(setOf(PetMove.Stroke, PetMove.Heart), seen)
+    }
+
+    @Test fun aboutOneTapInTwentyBringsTheSurprise() {
+        val taps = Care.entries.map<Care, (Pet, Long, Random) -> Pet> { c -> { p, now, r -> p.care(c, now, zone, r, canHide = true) } } +
+            { p, now, r -> p.stroke(now, zone, r) }
+        val random = Random(1)
+        fun flips(p: Pet, now: Long, tap: (Pet, Long, Random) -> Pet) = (0 until 4000).count { tap(p, now, random).lastMove == PetMove.Flip }
+        val night = at(2026, 12, 22, 23)
+        for (tap in taps) {
+            assertTrue(flips(pet(), noon, tap) in 140..260)
+            // Not at night, or twice in a row.
+            assertEquals(0, flips(pet(savedAt = night), night, tap))
+            assertEquals(0, flips(pet().copy(lastMove = PetMove.Flip), noon, tap))
+        }
+        // It still counts as care, and doesn't bring back an old question.
+        val fed = (0 until 400).map { pet(food = 20.0).copy(asked = "How are you?").care(Care.Feed, noon, zone, Random(it)) }.first { it.lastMove == PetMove.Flip }
+        assertEquals(20 + PetConfig.FEED, fed.food, 0.01)
+        assertTrue(fed.fedOnDay)
+        assertEquals(null, fed.asks(noon))
+        assertEquals(Mood.Happy, fed.mood(noon + 1000, zone))
     }
 
     @Test fun aStrokedPetAsksSomethingNewThatFitsTheHour() {
@@ -351,7 +371,7 @@ class PetTest {
     @Test fun savedNamesNeverChange() {
         fun kept(names: List<String>, vararg saved: String) = assertEquals(emptyList<String>(), saved.toList() - names.toSet())
         kept(Species.entries.map { it.name }, "Cat", "Dog", "Marimo", "Fish")
-        kept(PetMove.entries.map { it.name }, "Eat", "Snack", "Run", "Yarn", "Box", "Shake", "Bath", "Stroke", "Heart", "Stretch", "Grumble")
+        kept(PetMove.entries.map { it.name }, "Eat", "Snack", "Run", "Yarn", "Box", "Shake", "Bath", "Stroke", "Heart", "Stretch", "Grumble", "Flip")
         kept(
             Gift.entries.map { it.name }, "Feather", "Shell", "Frangipani", "Button", "Bell", "Crane",
             "NewYear", "Raya", "Deepavali", "MidAutumn", "Christmas", "National",

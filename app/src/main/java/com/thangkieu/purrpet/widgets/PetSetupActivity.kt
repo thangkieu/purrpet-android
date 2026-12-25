@@ -269,7 +269,7 @@ private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 /** This many taps on the title show the tester's part, until the screen closes. */
 private const val TESTER_TAPS = 7
 
-/** For testing only: growing up without waiting for the days to pass, hide and seek without waiting for luck, and a holiday's room on any day. */
+/** For testing only: growing up without waiting for the days to pass, hide and seek and the surprise without waiting for luck, and a holiday's room on any day. */
 @Composable
 private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
@@ -289,6 +289,7 @@ private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
             )
             TextButton(onClick = { onChange { it.copy(careDays = it.careDays + 1) } }) { Text("Add a care day") }
             TextButton(onClick = { onChange { it.hide(System.currentTimeMillis()) } }) { Text("Start hide and seek") }
+            TextButton(onClick = { onChange { it.surprise(System.currentTimeMillis()) } }) { Text("Play the surprise") }
             val rooms = listOf(null) + Festival.entries
             TextButton(onClick = { onChange { it.copy(testRoom = rooms[(rooms.indexOf(it.testRoom) + 1) % rooms.size]) } }) {
                 Text("Festive room: ${pet.testRoom?.holiday?.occasion ?: "by the date"}")

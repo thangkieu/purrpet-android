@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Five stars around the pet, for its surprise somersault. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFC93C" android:strokeColor="#FF4A1E0E" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M9.0,17.0 L11.1,21.9 L16.0,24.0 L11.1,26.1 L9.0,31.0 L6.9,26.1 L2.0,24.0 L6.9,21.9 Z" />
+    <path android:fillColor="#FFFFC93C" android:strokeColor="#FF4A1E0E" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M91.0,12.0 L93.4,17.6 L99.0,20.0 L93.4,22.4 L91.0,28.0 L88.6,22.4 L83.0,20.0 L88.6,17.6 Z" />
+    <path android:fillColor="#FFFFC93C" android:strokeColor="#FF4A1E0E" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M20.0,2.5 L21.4,5.7 L24.5,7.0 L21.4,8.3 L20.0,11.5 L18.6,8.3 L15.5,7.0 L18.6,5.7 Z" />
+    <path android:fillColor="#FFFFC93C" android:strokeColor="#FF4A1E0E" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M93.5,42.5 L94.8,45.6 L98.0,47.0 L94.8,48.4 L93.5,51.5 L92.2,48.4 L89.0,47.0 L92.2,45.6 Z" />
+    <path android:fillColor="#FFFFC93C" android:strokeColor="#FF4A1E0E" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M6.0,48.0 L7.2,50.8 L10.0,52.0 L7.2,53.2 L6.0,56.0 L4.8,53.2 L2.0,52.0 L4.8,50.8 Z" />
+</vector>

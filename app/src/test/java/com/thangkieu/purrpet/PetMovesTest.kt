@@ -15,13 +15,21 @@ class PetMovesTest {
     @Test
     fun everyPetHasEveryMoveWithDrawingsOfItsOwn() {
         val seen = mutableSetOf<Int>()
-        for (species in Species.entries) for (stage in Stage.entries.filter { PetArt.drawnAs(species, it) == it }) for (move in PetMove.entries) {
+        for (species in Species.entries) for (stage in Stage.entries.filter { PetArt.drawnAs(species, it) == it }) for (move in PetMove.entries - PetMove.Flip) {
             val frames = PetMoves.frames(species, stage, move)
             assertEquals("$species $stage $move", if (move == PetMove.Run) 32 else 16, frames.size)
             assertTrue("$species $stage $move", frames.toSet().size >= 5)
             assertTrue("$species $stage $move shares no drawing", frames.toSet().none { it in seen })
             seen += frames
         }
+    }
+
+    @Test
+    fun theSurpriseCrouchesLeapsAndEndsHappyForEveryPet() {
+        for (species in Species.entries) for (stage in Stage.entries) {
+            assertEquals("$species $stage", 2, PetMoves.frames(species, stage, PetMove.Flip).toSet().size)
+        }
+        assertTrue(PetMoves.endsOnMood(PetMove.Flip))
     }
 
     @Test

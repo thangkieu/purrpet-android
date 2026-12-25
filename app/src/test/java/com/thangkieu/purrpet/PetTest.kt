@@ -159,6 +159,10 @@ class PetTest {
             // Not at night, or twice in a row.
             assertEquals(0, flips(pet(savedAt = night), night, tap))
             assertEquals(0, flips(pet().copy(lastMove = PetMove.Flip), noon, tap))
+            // The tester can have it on every tap, first thing in the morning and at night too.
+            for (now in listOf(at(2026, 12, 22, 8), noon, night)) {
+                assertEquals(4000, flips(pet(savedAt = now).copy(lastMove = PetMove.Flip, testSurprise = true), now, tap))
+            }
         }
         // It still counts as care, and doesn't bring back an old question.
         val fed = (0 until 400).map { pet(food = 20.0).copy(asked = "How are you?").care(Care.Feed, noon, zone, Random(it)) }.first { it.lastMove == PetMove.Flip }

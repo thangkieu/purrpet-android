@@ -147,6 +147,8 @@ data class Pet(
     val hiding: Hiding? = null,
     /** For testing only: the room it has on any day, or null to go by the date. */
     val testRoom: Festival? = null,
+    /** For testing only: every tap brings the surprise, also at night. */
+    val testSurprise: Boolean = false,
 ) {
     val stage: Stage
         get() = when {
@@ -225,9 +227,9 @@ data class Pet(
         return if (pick < moves.size) done else done.hide(now, random)
     }
 
-    /** Whether a tap at [now] brings the surprise. Never at night, or twice in a row. */
+    /** Whether a tap at [now] brings the surprise. Never at night, or twice in a row, unless the tester wants it every time. */
     private fun surprises(now: Long, zone: ZoneId, random: Random): Boolean =
-        lastMove != PetMove.Flip && !asleep(now, zone) && random.nextInt(PetConfig.SURPRISE_IN) == 0
+        testSurprise || (lastMove != PetMove.Flip && !asleep(now, zone) && random.nextInt(PetConfig.SURPRISE_IN) == 0)
 
     /** The surprise at [now], without waiting for luck. For testing only. */
     fun surprise(now: Long): Pet = copy(lastMove = PetMove.Flip, lastMoveAt = now, lastGift = null, asked = null, hiding = null)
@@ -254,7 +256,7 @@ data class Pet(
     fun stroke(now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
         val hour = Instant.ofEpochMilli(now).atZone(zone).hour
-        if (asleep(now, zone)) {
+        if (asleep(now, zone) && !testSurprise) {
             return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null, hiding = null, asked = PetTalk.pick(hour, asked, random))
         }
         val today = dateOf(now, zone)
@@ -262,7 +264,7 @@ data class Pet(
             fun_ = clamp(p.fun_ + PetConfig.STROKE),
             strokedOn = today,
             lastMove = when {
-                hour < PetConfig.MORNING_UNTIL && strokedOn != today -> PetMove.Stretch
+                hour < PetConfig.MORNING_UNTIL && strokedOn != today && !testSurprise -> PetMove.Stretch
                 surprises(now, zone, random) -> PetMove.Flip
                 random.nextBoolean() -> PetMove.Heart
                 else -> PetMove.Stroke

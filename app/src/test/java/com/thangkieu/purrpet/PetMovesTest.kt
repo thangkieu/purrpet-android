@@ -34,6 +34,7 @@ class PetMovesTest {
             assertEquals("$species $stage", !painted, PetMoves.endsOnMood(species, stage, PetMove.Flip))
         }
         assertTrue(PetMoves.flipIsPainted(Species.Cat, Stage.Baby))
+        assertTrue(PetMoves.flipIsPainted(Species.Dog, Stage.Young))
     }
 
     @Test

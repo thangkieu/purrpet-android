@@ -248,16 +248,24 @@ private fun PetCard(species: Species, pet: Pet?, on: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) = SwitchRow(
+    "Festive room",
+    "Decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali, from a week before each.",
+    on,
+    onChange,
+)
+
+@Composable
+private fun SwitchRow(title: String, about: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Festive room", style = MaterialTheme.typography.titleSmall)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                "Decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali, from a week before each.",
+                about,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -290,6 +298,9 @@ private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
             TextButton(onClick = { onChange { it.copy(careDays = it.careDays + 1) } }) { Text("Add a care day") }
             TextButton(onClick = { onChange { it.hide(System.currentTimeMillis()) } }) { Text("Start hide and seek") }
             TextButton(onClick = { onChange { it.surprise(System.currentTimeMillis()) } }) { Text("Play the surprise") }
+            SwitchRow("Surprise on every tap", "Tap ${pet.name} on the widget to play it again. Turn this off when you have seen enough.", pet.testSurprise) { on ->
+                onChange { it.copy(testSurprise = on) }
+            }
             val rooms = listOf(null) + Festival.entries
             TextButton(onClick = { onChange { it.copy(testRoom = rooms[(rooms.indexOf(it.testRoom) + 1) % rooms.size]) } }) {
                 Text("Festive room: ${pet.testRoom?.holiday?.occasion ?: "by the date"}")

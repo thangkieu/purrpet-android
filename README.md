@@ -42,7 +42,7 @@ The tests go through every species, age and picture by themselves.
 2. Add its pictures. The wall, skirting, floor, rug, big corner piece, string, window and fish bowl's garland are `.webp` files in `drawable-nodpi`. All but the bowl's come in a light and a dark version. Name them, except the window and the bowl's, in `values/drawables.xml` and `values-night/drawables.xml`.
 3. Give its wall colour and pictures in `widgets/PetDecor.kt`, where the compiler asks for them, and update the text of the switch in `widgets/PetSetupActivity.kt`.
 
-To see a room on any day, tap the title "Pet" in the widget's settings seven times, then "Festive room". "Play the surprise" is there too.
+To see a room on any day, tap the title "Pet" in the widget's settings seven times, then "Festive room". "Play the surprise" is there too, and "Surprise on every tap".
 
 Hari Raya Puasa and Deepavali follow the dates MOM announces, about June each year. Add the new ones to `Gifts` in `core/Gifts.kt`.
 

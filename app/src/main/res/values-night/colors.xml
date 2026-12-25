@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pet's room in the widget picker. -->
+<resources>
+    <color name="w_pet_wall">#FF37325A</color>
+    <color name="w_pet_floor">#FF2A2546</color>
+    <color name="w_pet_button">#FF4B4474</color>
+    <color name="w_pet_ink">#FFF3EFFF</color>
+    <color name="w_pet_soft">#FFC5BCE4</color>
+</resources>

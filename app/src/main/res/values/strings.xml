@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Purr Pet</string>
+    <string name="widget_pet_label">Pet</string>
+    <string name="widget_pet_description">Your own little pet. Feed it, play with it and keep it clean, right on the home screen.</string>
+</resources>

@@ -1,3 +1,72 @@
 # Purr Pet
 
-A small pet that lives on your Android home screen.
+A small pet that lives on your Android home screen: a cat, a dog, a marimo (a little moss ball) or a goldfish. You can have one of each.
+
+- **Care:** tap Feed, Play or Clean on the widget. The ring on each button shows how full that need is. Good days of care make it grow from baby to young to adult.
+- **Company:** tap the pet to stroke it, and it asks how you are.
+- **Hide and seek:** now and then Play starts a game. Tap the box, cup or pot you think it hides in.
+- **Gifts:** after a good day a gift waits beside the pet. Tap it, or the bubble over it, to put it in the pet album.
+- **Festive rooms:** the room is decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali. A switch in the widget's settings turns that off.
+- **Every size from 2×2 to 4×4** has its own layout. Hold the widget and choose its settings to pick the pet, its name, and a light, dark, frosted or see-through look.
+
+The app itself shows your pets and the album, and has the theme and the backup file in Settings. It asks for no permissions and never uses the internet. Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore, with the Purr suite's fonts, Nunito and Be Vietnam Pro.
+
+## Install on your phone
+
+1. On your phone, open this repository's **Releases** page and download **purrpet.apk** from the newest version (or from **latest**, the newest test build).
+2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
+3. Open Purr Pet and tap **Add to home screen**, then tap the new widget to pick a pet.
+
+## Bring your pet from Purr Widgets
+
+The pet widget began in [Purr Widgets](https://github.com/thangkieu/purrlook-android). To move your pets with their names, ages and gifts:
+
+1. In Purr Widgets, open Settings and tap **Export** under Backup file.
+2. In Purr Pet, open Settings and tap **Import** under Backup file, then pick that zip. Only the pets, the album and the theme are read from it.
+
+Importing replaces the pets already in Purr Pet. From then on the two apps are separate: caring for a pet in one doesn't change the other.
+
+## Add a pet
+
+1. Put its pictures in `app/src/main/res/drawable-nodpi`, named `pet_<species>_<age>_<picture>.webp`: 74 for each age, called the same as the cat's. Start with the baby. Until an older age has its own, the pet keeps the drawings of the age before. The build stops and lists the files if an age is incomplete.
+2. Add one entry at the end of `Species` in `core/Pet.kt`: its label, home, what it chases and what it hides in. Never rename or remove a species, because saved pets use the name.
+3. Only for a new home, thing to chase or hiding place: add it to `Home`, `Chase` or `HidingPlace` in the same file, then its picture and sizes where the compiler asks for them.
+
+The tests go through every species, age and picture by themselves.
+
+## Add a festive room
+
+1. Add an entry to `Festival` in `core/Festival.kt`: the holiday's treat, whose date it uses, and how many days before and after to decorate.
+2. Add its pictures. The wall, skirting, floor, rug, big corner piece, string, window and fish bowl's garland are `.webp` files in `drawable-nodpi`. All but the bowl's come in a light and a dark version. Name them, except the window and the bowl's, in `values/drawables.xml` and `values-night/drawables.xml`.
+3. Give its wall colour and pictures in `widgets/PetDecor.kt`, where the compiler asks for them, and update the text of the switch in `widgets/PetSetupActivity.kt`.
+
+To see a room on any day, tap the title "Pet" in the widget's settings seven times, then "Festive room".
+
+Hari Raya Puasa and Deepavali follow the dates MOM announces, about June each year. Add the new ones to `Gifts` in `core/Gifts.kt`.
+
+## Make a release
+
+Push a tag with the version number to a commit on main, or publish a release with a new tag on GitHub. GitHub Actions tests it, builds the signed release APK and publishes it under that tag as `purrpet.apk`.
+
+- `v1.0.0` becomes a normal release. A tag with a suffix, like `v1.0.0-beta.1`, is a test build and is marked pre-release.
+- `versionCode` is the Build workflow's run number, so it goes up with every build. Keep the workflow in `build.yml`: a new workflow file would start again from 1, and phones refuse to go down.
+- For custom release notes, add `.github/release-notes/v1.0.0.md` before tagging. If you publish the release page by hand, paste the notes in there.
+- Every push to main also updates the rolling `latest` test build, which calls itself "build 12" in the app.
+
+### The signing key
+
+The key is not in the repo. The workflow reads it from two repository secrets, `PURRPET_KEYSTORE_BASE64` (a PKCS12 keystore as base64) and `PURRPET_KEYSTORE_PASSWORD`. It is the same key as Purr Widgets, named `purrlook` in the keystore. `SIGNER_SHA256` in `build.yml` pins its certificate, and builds of main and tags stop before publishing if the key is missing or different. Keep a private backup: without the key, neither app can be updated in place.
+
+## Build it yourself
+
+```
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Needs JDK 17 or newer and the Android SDK (API 35). A build made this way is signed with your own computer's debug key, so it can't install over a downloaded Purr Pet.
+
+## Copyright
+
+Made with ❤️ by [thangkieu](https://me.purrspective.uk) in Singapore
+
+© 2026 thangkieu. All rights reserved. See LICENSE.

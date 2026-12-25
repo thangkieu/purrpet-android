@@ -1,0 +1,70 @@
+package com.thangkieu.purrpet
+
+import com.thangkieu.purrpet.core.AppState
+import com.thangkieu.purrpet.core.Gift
+import com.thangkieu.purrpet.core.Pet
+import com.thangkieu.purrpet.core.PetMove
+import com.thangkieu.purrpet.core.Species
+import com.thangkieu.purrpet.core.ThemeMode
+import com.thangkieu.purrpet.core.WidgetStyle
+import com.thangkieu.purrpet.data.BackupProblem
+import com.thangkieu.purrpet.data.ZipBackup
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** The backup file: Purr Pet's own, and the one from Purr Widgets that pets move here with. */
+class ZipBackupTest {
+    private val state = AppState(
+        themeMode = ThemeMode.Dark,
+        pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5), Species.Fish to Pet(Species.Fish, "Bubbles", savedAt = 6)),
+        gifts = linkedMapOf(Gift.Bell to 2, Gift.Christmas to 1),
+        treatYear = mapOf(Gift.Christmas to 2026),
+        widgetPet = mapOf(4 to Species.Cat),
+        widgetStyle = mapOf(4 to WidgetStyle(frosted = true)),
+    )
+
+    private fun zip(name: String, text: String) = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { it.putNextEntry(ZipEntry(name)); it.write(text.encodeToByteArray()); it.closeEntry() }
+    }.toByteArray()
+
+    private fun read(bytes: ByteArray) = ZipBackup.read(ByteArrayInputStream(bytes))
+    private fun problem(bytes: ByteArray) = assertThrows(BackupProblem::class.java) { read(bytes) }.message.orEmpty()
+
+    @Test fun whatWasExportedComesBackAndTheWidgetsHereStay() {
+        val out = ByteArrayOutputStream()
+        ZipBackup.write(state, 10, out)
+        val here = AppState(pets = mapOf(Species.Dog to Pet(Species.Dog, "Bo")), widgetPet = mapOf(7 to Species.Dog))
+        assertEquals(state.copy(widgetPet = here.widgetPet, widgetStyle = here.widgetStyle), read(out.toByteArray()).over(here))
+    }
+
+    /** purr-widgets-backup.zip was exported by Purr Widgets' own code, with stocks, places and a photo beside the pets. */
+    @Test fun petsMoveOverFromPurrWidgets() {
+        val backup = javaClass.getResourceAsStream("/purr-widgets-backup.zip")!!.use { ZipBackup.read(it) }
+        val after = backup.over(AppState())
+        assertEquals(setOf(Species.Cat, Species.Dog, Species.Marimo, Species.Fish), after.pets.keys)
+        val cat = after.pets.getValue(Species.Cat)
+        assertEquals("Mimi", cat.name)
+        assertEquals(9, cat.careDays)
+        assertEquals(listOf("2026-12-20"), cat.goodDays)
+        assertEquals(PetMove.Heart, cat.lastMove)
+        assertEquals(listOf(Gift.Bell to 2, Gift.Christmas to 1), after.gifts.toList())
+        assertEquals(mapOf(Gift.Christmas to 2026), after.treatYear)
+        assertEquals(ThemeMode.Dark, after.themeMode)
+    }
+
+    @Test fun aFileWithoutPetsIsRefusedSoItWipesNothing() {
+        assertEquals("There are no pets in this backup file.", problem(zip("purrlook-backup.json", """{"install":"a","madeAt":1}""")))
+    }
+
+    @Test fun otherFilesAreRefusedWithAReason() {
+        assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem(zip("notes.txt", "hello")))
+        assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem("not a zip".encodeToByteArray()))
+        assertEquals("This version of Purr Pet can't read the backup. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", "{")))
+        assertEquals("The backup was made by a newer version of Purr Pet. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", """{"version":2,"madeAt":1}""")))
+    }
+}

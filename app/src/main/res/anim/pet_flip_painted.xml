@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The painted somersault: how the pet moves while its 12 drawings change. Up, one roll forwards about the middle of
+     its body, down, and two hops for joy. The crouch and the landing are in the drawings. A little smaller in the air,
+     to stay inside the widget. PetMoves.PAINTED_FLIP says which drawing shows when: it leaps at 520 ms and lands at 1840.
+     Each step starts from where the one before it ends, and it all adds up to nothing. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <rotate android:duration="1080" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:startOffset="560" android:fromDegrees="0" android:toDegrees="-360" android:pivotX="50%" android:pivotY="57.1%" />
+    <scale android:duration="180" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:startOffset="520" android:fromXScale="1" android:toXScale="0.8" android:fromYScale="1" android:toYScale="0.8" android:pivotX="50%" android:pivotY="96.4%" />
+    <scale android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:startOffset="1640" android:fromXScale="1" android:toXScale="1.25" android:fromYScale="1" android:toYScale="1.25" android:pivotX="50%" android:pivotY="96.4%" />
+    <scale android:duration="70" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1840" android:fromXScale="1" android:toXScale="1.08" android:fromYScale="1" android:toYScale="0.9" android:pivotX="50%" android:pivotY="96.4%" />
+    <scale android:duration="150" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:startOffset="1910" android:fromXScale="1" android:toXScale="0.9259" android:fromYScale="1" android:toYScale="1.1111" android:pivotX="50%" android:pivotY="96.4%" />
+    <translate android:duration="660" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="520" android:fromYDelta="0" android:toYDelta="-30%" />
+    <translate android:duration="660" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="1180" android:fromYDelta="0" android:toYDelta="30%" />
+    <translate android:duration="130" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="2200" android:fromYDelta="0" android:toYDelta="-5%" />
+    <translate android:duration="130" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="2330" android:fromYDelta="0" android:toYDelta="5%" />
+    <translate android:duration="130" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="2500" android:fromYDelta="0" android:toYDelta="-5%" />
+    <translate android:duration="130" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="2630" android:fromYDelta="0" android:toYDelta="5%" />
+</set>

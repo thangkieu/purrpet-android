@@ -22,6 +22,10 @@ object PetArt {
     internal fun named(species: Species, stage: Stage, name: String): Int =
         PetPictures.all.getValue(set(species, drawnAs(species, stage))).getValue(name)
 
+    /** Whether the pet has a drawing of that name at this age. */
+    internal fun has(species: Species, stage: Stage, name: String): Boolean =
+        name in PetPictures.all.getValue(set(species, drawnAs(species, stage)))
+
     private fun set(species: Species, stage: Stage) = "${species.name}_${stage.name}".lowercase()
 
     fun of(gift: Gift): Int = when (gift) {

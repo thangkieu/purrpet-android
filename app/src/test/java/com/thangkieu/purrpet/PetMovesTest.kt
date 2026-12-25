@@ -25,11 +25,15 @@ class PetMovesTest {
     }
 
     @Test
-    fun theSurpriseCrouchesLeapsAndEndsHappyForEveryPet() {
+    fun theSurpriseIsPaintedOrMadeFromPicturesThePetHas() {
         for (species in Species.entries) for (stage in Stage.entries) {
-            assertEquals("$species $stage", 2, PetMoves.frames(species, stage, PetMove.Flip).toSet().size)
+            val painted = PetMoves.flipIsPainted(species, stage)
+            val frames = PetMoves.frames(species, stage, PetMove.Flip)
+            assertEquals("$species $stage", if (painted) 32 else 2, frames.size)
+            assertEquals("$species $stage", if (painted) 12 else 2, frames.toSet().size)
+            assertEquals("$species $stage", !painted, PetMoves.endsOnMood(species, stage, PetMove.Flip))
         }
-        assertTrue(PetMoves.endsOnMood(PetMove.Flip))
+        assertTrue(PetMoves.flipIsPainted(Species.Cat, Stage.Baby))
     }
 
     @Test

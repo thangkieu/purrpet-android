@@ -498,11 +498,11 @@ private fun chaseView(chase: Chase): Int = when (chase) {
 
 /** The drawn move just after a tap. The launcher plays it once and it ends on a still pet. */
 private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<Int>, mood: Mood): RemoteViews {
-    val views = RemoteViews(context.packageName, PetMoves.layout(move))
+    val views = RemoteViews(context.packageName, PetMoves.layout(pet.species, pet.stage, move))
     views.setContentDescription(R.id.pet_move, "${pet.name}, ${moodWords[mood]}")
     views.setImageViewResource(R.id.pet_first, frames.first())
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
-    views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
+    views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(pet.species, pet.stage, move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
     if (move == PetMove.Run) {
         Chase.entries.forEach { views.setViewVisibility(chaseView(it), if (it == pet.species.chases) View.VISIBLE else View.GONE) }
     }

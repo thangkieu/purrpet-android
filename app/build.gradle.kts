@@ -47,7 +47,8 @@ android {
 
 /**
  * Lists the pet pictures, pet_<species>_<age>_<picture>.webp, as Kotlin code for PetArt. An age counts as drawn once
- * its files are there. The build stops if one lacks a picture that another age has.
+ * its files are there. The build stops if one lacks a picture that another age has. Only the painted somersault,
+ * flip_1 to flip_12, may be missing, but then all of it.
  */
 @CacheableTask
 abstract class PetPicturesTask : DefaultTask() {
@@ -64,7 +65,8 @@ abstract class PetPicturesTask : DefaultTask() {
         val ages = pictures.files.mapNotNull { name.matchEntire(it.name)?.destructured }
             .groupBy({ (age) -> age }, { (_, picture) -> picture }).toSortedMap()
         val whole = ages.values.flatten().toSortedSet()
-        val missing = ages.flatMap { (age, has) -> (whole - has.toSet()).map { "pet_${age}_$it.webp" } }
+        val flip = (1..12).map { "flip_$it" }.toSet()
+        val missing = ages.flatMap { (age, has) -> (if (has.any(flip::contains)) whole + flip - has.toSet() else whole - flip - has.toSet()).map { "pet_${age}_$it.webp" } }
         if (missing.isNotEmpty()) throw GradleException("Pet pictures missing from drawable-nodpi: ${missing.joinToString()}")
         val code = buildString {
             appendLine("package com.thangkieu.purrpet.widgets\n\nimport com.thangkieu.purrpet.R\n")

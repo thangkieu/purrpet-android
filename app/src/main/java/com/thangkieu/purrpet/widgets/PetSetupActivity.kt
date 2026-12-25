@@ -62,6 +62,7 @@ import com.thangkieu.purrpet.core.Festival
 import com.thangkieu.purrpet.core.Mood
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetConfig
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.Stage
 import com.thangkieu.purrpet.core.ThemeMode
@@ -74,7 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * Setup for the pet widget: which kind, and its name. One of each at most; picking one you already
+ * Setup for the pet widget: which pet, one you have or a new one, and its name. Picking one you already
  * have brings it back as it is, the name box renames it, and Start over makes it a baby again.
  */
 class PetSetupActivity : ComponentActivity() {
@@ -94,7 +95,7 @@ class PetSetupActivity : ComponentActivity() {
         setContent {
             PurrPetTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PetSetup(widgetId, state, ::change) { species, name, style -> save(species, name, style) }
+                    PetSetup(widgetId, state, ::change) { pick, name, style -> save(pick, name, style) }
                 }
             }
         }
@@ -111,20 +112,22 @@ class PetSetupActivity : ComponentActivity() {
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 
     /** Changes a pet you already have, right away, without waiting for Save. */
-    private fun change(species: Species, how: (Pet) -> Pet) {
+    private fun change(id: PetId, how: (Pet) -> Pet) {
         val context = this
         lifecycleScope.launch {
-            state = changePets(context) { it.withPet(species, how) }
+            state = changePets(context) { it.withPet(id, how) }
         }
     }
 
-    private fun save(species: Species, name: String, style: WidgetStyle) {
+    private fun save(pick: Pick, name: String, style: WidgetStyle) {
         val context = this
         val now = System.currentTimeMillis()
         lifecycleScope.launch {
             Store.update(context) { st ->
-                st.named(species, name, now).copy(
-                    widgetPet = st.widgetPet + (widgetId to species),
+                val known = pick.id?.takeIf { it in st.pets }
+                val id = known ?: st.newId(pick.species)
+                (if (known != null) st.renamed(id, name) else st.withNew(pick.species, name, now)).copy(
+                    widgetPet = st.widgetPet + (widgetId to id),
                     widgetStyle = st.widgetStyle + (widgetId to style),
                 )
             }
@@ -138,19 +141,28 @@ class PetSetupActivity : ComponentActivity() {
     }
 }
 
+/** A pet to pick: one you have, or a new one without an [id] yet. */
+private data class Pick(val species: Species, val id: PetId?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -> Pet) -> Unit, onSave: (Species, String, WidgetStyle) -> Unit) {
-    var species by remember { mutableStateOf(state.widgetPet[widgetId] ?: state.pets.keys.firstOrNull() ?: Species.Cat) }
-    var names by remember { mutableStateOf(Species.entries.associateWith { state.pets[it]?.name ?: "" }) }
+private fun PetSetup(widgetId: Int, state: AppState, onChange: (PetId, (Pet) -> Pet) -> Unit, onSave: (Pick, String, WidgetStyle) -> Unit) {
+    val picks = state.pets.map { (id, pet) -> Pick(pet.species, id) } + Species.entries.map { Pick(it, null) }
+    // A new widget starts with a pet that isn't on one yet.
+    var pick by remember {
+        val id = state.widgetPet[widgetId] ?: (state.pets.keys - state.widgetPet.values.toSet()).firstOrNull()
+        mutableStateOf(picks.firstOrNull { it.id == id } ?: picks.first())
+    }
+    var names by remember { mutableStateOf(state.pets.entries.associate { (id, pet) -> Pick(pet.species, id) to pet.name }) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
     var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
     var festive by remember { mutableStateOf(state.styleFor(widgetId).festive) }
     var asking by remember { mutableStateOf(false) }
     var titleTaps by remember { mutableIntStateOf(0) }
     val existing = widgetId in state.widgetPet
-    val have = state.pets[species]
-    val name = names[species].orEmpty()
+    val species = pick.species
+    val have = state.pets[pick.id]
+    val name = names[pick].orEmpty()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(
@@ -167,20 +179,20 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Species.entries.chunked(2).forEach { row ->
+            picks.chunked(2).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { s ->
-                        PetCard(s, state.pets[s], on = s == species, Modifier.weight(1f).fillMaxHeight().clickable { species = s })
+                    row.forEach { p ->
+                        PetCard(p.species, state.pets[p.id], on = p == pick, Modifier.weight(1f).fillMaxHeight().clickable { pick = p })
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             OutlinedTextField(
                 value = name,
-                onValueChange = { v -> names = names + (species to v.take(Pet.LONGEST_NAME)) },
+                onValueChange = { v -> names = names + (pick to v.take(Pet.LONGEST_NAME)) },
                 singleLine = true,
                 label = { Text("Name") },
-                supportingText = { Text(if (have != null) "Your ${species.label.lowercase()} comes back as it was. A new name renames it." else "Up to ${Pet.LONGEST_NAME} letters.") },
+                supportingText = { Text(if (have != null) "${have.name} comes back as it was. A new name renames it." else "Up to ${Pet.LONGEST_NAME} letters.") },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (have != null) TextButton(onClick = { asking = true }) { Text("Start over with ${have.name}") }
@@ -193,16 +205,16 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
                     if (backdrop == Backdrop.Solid) FestiveSwitch(festive) { festive = it }
                 }
             }
-            if (titleTaps >= TESTER_TAPS && have != null) Tester(have) { onChange(species, it) }
+            if (titleTaps >= TESTER_TAPS && have != null) Tester(have) { pick.id?.let { id -> onChange(id, it) } }
         }
         Button(
-            onClick = { onSave(species, name, state.styleFor(widgetId).copy(look = look, festive = festive).withBackdrop(backdrop)) },
+            onClick = { onSave(pick, name, state.styleFor(widgetId).copy(look = look, festive = festive).withBackdrop(backdrop)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
         ) {
             Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
         }
     }
-    if (asking && have != null) StartOverDialog(have, onClose = { asking = false }) { onChange(species) { it.startOver(System.currentTimeMillis()) } }
+    if (asking && have != null) StartOverDialog(have, onClose = { asking = false }) { pick.id?.let { id -> onChange(id) { it.startOver(System.currentTimeMillis()) } } }
 }
 
 /** A kind of pet to pick: yours as it is now, or a new baby. */

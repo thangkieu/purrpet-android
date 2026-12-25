@@ -3,6 +3,7 @@ package com.thangkieu.purrpet
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Pet
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.PetMove
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.Stage
@@ -22,10 +23,10 @@ import java.util.zip.ZipOutputStream
 class ZipBackupTest {
     private val state = AppState(
         themeMode = ThemeMode.Dark,
-        pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5, gifts = linkedMapOf(Gift.Shell to 3), treatYear = mapOf(Gift.National to 2026), seen = setOf(PetMove.Flip), grownTo = Stage.Adult), Species.Fish to Pet(Species.Fish, "Bubbles", savedAt = 6)),
+        pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5, gifts = linkedMapOf(Gift.Shell to 3), treatYear = mapOf(Gift.National to 2026), seen = setOf(PetMove.Flip), grownTo = Stage.Adult), Species.Fish.first to Pet(Species.Fish, "Bubbles", savedAt = 6), PetId("Cat 2") to Pet(Species.Cat, "Momo", savedAt = 7)),
         gifts = linkedMapOf(Gift.Bell to 2, Gift.Christmas to 1),
         treatYear = mapOf(Gift.Christmas to 2026),
-        widgetPet = mapOf(4 to Species.Cat),
+        widgetPet = mapOf(4 to Species.Cat.first),
         widgetStyle = mapOf(4 to WidgetStyle(frosted = true)),
     )
 
@@ -39,7 +40,7 @@ class ZipBackupTest {
     @Test fun whatWasExportedComesBackAndTheWidgetsHereStay() {
         val out = ByteArrayOutputStream()
         ZipBackup.write(state, 10, out)
-        val here = AppState(pets = mapOf(Species.Dog to Pet(Species.Dog, "Bo")), widgetPet = mapOf(7 to Species.Dog))
+        val here = AppState(pets = mapOf(Species.Dog.first to Pet(Species.Dog, "Bo")), widgetPet = mapOf(7 to Species.Dog.first))
         assertEquals(state.copy(widgetPet = here.widgetPet, widgetStyle = here.widgetStyle), read(out.toByteArray()).over(here))
     }
 
@@ -47,8 +48,8 @@ class ZipBackupTest {
     @Test fun petsMoveOverFromPurrWidgets() {
         val backup = javaClass.getResourceAsStream("/purr-widgets-backup.zip")!!.use { ZipBackup.read(it) }
         val after = backup.over(AppState())
-        assertEquals(setOf(Species.Cat, Species.Dog, Species.Marimo, Species.Fish), after.pets.keys)
-        val cat = after.pets.getValue(Species.Cat)
+        assertEquals(setOf(Species.Cat.first, Species.Dog.first, Species.Marimo.first, Species.Fish.first), after.pets.keys)
+        val cat = after.pets.getValue(Species.Cat.first)
         assertEquals("Mimi", cat.name)
         assertEquals(9, cat.careDays)
         assertEquals(listOf("2026-12-20"), cat.goodDays)
@@ -63,7 +64,7 @@ class ZipBackupTest {
     /** Written the way Purr Pet 1.0.0 did, before pets had galleries. */
     @Test fun aBackupFromTheFirstVersionStillReads() {
         val after = read(zip("purrpet-backup.json", """{"version":1,"madeAt":1,"themeMode":"Light","pets":{"Dog":{"species":"Dog","name":"Bo","careDays":4,"lastMove":"Run"}},"gifts":{"Bell":2},"treatYear":{"Christmas":2026}}""")).over(AppState())
-        assertEquals(Pet(Species.Dog, "Bo", careDays = 4, lastMove = PetMove.Run), after.pets.getValue(Species.Dog))
+        assertEquals(Pet(Species.Dog, "Bo", careDays = 4, lastMove = PetMove.Run), after.pets.getValue(Species.Dog.first))
         assertEquals(mapOf(Gift.Bell to 2), after.gifts)
     }
 
@@ -75,6 +76,6 @@ class ZipBackupTest {
         assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem(zip("notes.txt", "hello")))
         assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem("not a zip".encodeToByteArray()))
         assertEquals("This version of Purr Pet can't read the backup. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", "{")))
-        assertEquals("The backup was made by a newer version of Purr Pet. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", """{"version":3,"madeAt":1}""")))
+        assertEquals("The backup was made by a newer version of Purr Pet. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", """{"version":4,"madeAt":1}""")))
     }
 }

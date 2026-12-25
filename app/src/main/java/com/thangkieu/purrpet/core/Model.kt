@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 data class AppState(
     /** Light, Dark, or follow the phone (System). Applies to the app and the widgets. */
     val themeMode: ThemeMode = ThemeMode.System,
-    /** Your pets, one of each kind at most. They live here, not in a widget, so removing a widget keeps them. */
-    val pets: Map<Species, Pet> = emptyMap(),
+    /** Your pets, in the order you got them. They live here, not in a widget, so removing a widget keeps them. */
+    val pets: Map<PetId, Pet> = emptyMap(),
     /**
      * The shared shelf: gifts from when all pets had one album. Nobody knows which pet gave them. New ones go in the
      * pet's own gallery, [Pet.gifts].
@@ -17,7 +17,7 @@ data class AppState(
     /** The last year you picked up each holiday treat while the album was shared. */
     val treatYear: Map<Gift, Int> = emptyMap(),
     /** Which pet each widget shows, by widget id. */
-    val widgetPet: Map<Int, Species> = emptyMap(),
+    val widgetPet: Map<Int, PetId> = emptyMap(),
     /** How each widget looks, by widget id, set on the widget's setup screen. */
     val widgetStyle: Map<Int, WidgetStyle> = emptyMap(),
 ) {
@@ -30,17 +30,30 @@ data class AppState(
     fun petFor(widgetId: Int): Pet? = widgetPet[widgetId]?.let { pets[it] }
 
     /** Changes a pet you have. The move that brings goes in its gallery. */
-    fun withPet(species: Species, change: (Pet) -> Pet): AppState =
-        pets[species]?.let { copy(pets = pets + (species to change(it).let { p -> p.lastMove?.let { m -> p.copy(seen = p.seen + m) } ?: p })) } ?: this
+    fun withPet(id: PetId, change: (Pet) -> Pet): AppState =
+        pets[id]?.let { copy(pets = pets + (id to change(it).let { p -> p.lastMove?.let { m -> p.copy(seen = p.seen + m) } ?: p })) } ?: this
 
-    /** Takes in a new pet called [name], or renames the one you have. Without a name it's called what it is. */
-    fun named(species: Species, name: String, now: Long): AppState {
-        val called = name.trim().ifBlank { species.label }
-        return copy(pets = pets + (species to (pets[species]?.copy(name = called) ?: Pet(species, called, savedAt = now))))
+    /** The id for one more pet of this kind. */
+    fun newId(species: Species): PetId =
+        generateSequence(2) { it + 1 }.map { PetId("${species.name} $it") }.let { sequenceOf(species.first) + it }.first { it !in pets }
+
+    /** Takes in a new [species] called [name]. */
+    fun withNew(species: Species, name: String, now: Long): AppState {
+        val id = newId(species)
+        return copy(pets = pets + (id to Pet(species, nameFor(id, species, name), savedAt = now)))
+    }
+
+    /** Renames a pet you have. */
+    fun renamed(id: PetId, name: String): AppState = withPet(id) { it.copy(name = nameFor(id, it.species, name)) }
+
+    /** Without a name a pet is called what it is, with a number if another already has that name. */
+    private fun nameFor(id: PetId, species: Species, name: String): String {
+        val taken = (pets - id).values.map { it.name }
+        return name.trim().ifBlank { (sequenceOf(species.label) + generateSequence(2) { it + 1 }.map { "${species.label} $it" }).first { it !in taken } }
     }
 
     /** Lets a pet go, with its gallery. Its widgets ask for another. The shared shelf stays. */
-    fun without(species: Species): AppState = copy(pets = pets - species, widgetPet = widgetPet.filterValues { it != species })
+    fun without(id: PetId): AppState = copy(pets = pets - id, widgetPet = widgetPet.filterValues { it != id })
 
     /** Forgets what was kept for widgets you removed from the home screen. The pets stay. */
     fun withoutWidgets(ids: Collection<Int>): AppState =

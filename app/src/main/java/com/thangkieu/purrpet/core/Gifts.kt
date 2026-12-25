@@ -49,8 +49,8 @@ object Gifts {
     fun holiday(date: LocalDate): Gift? = (0 until HOLIDAY_DAYS).firstNotNullOfOrNull { startsOn(date.minusDays(it)) }
 
     /** What waits beside this pet at [now]: a holiday treat first, then the gift for a good day before today. */
-    fun waiting(state: AppState, species: Species, now: Long, zone: ZoneId): Gift? {
-        val pet = state.pets[species] ?: return null
+    fun waiting(state: AppState, id: PetId, now: Long, zone: ZoneId): Gift? {
+        val pet = state.pets[id] ?: return null
         if (Pet.asleep(now, zone)) return null
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         holiday(today)?.let { if (pet.treatYear[it] != today.year && state.treatYear[it] != today.year) return it }
@@ -63,16 +63,16 @@ object Gifts {
     }
 
     /** The last gifts this pet gave you, newest first. Those on the shared shelf fill up the rest. */
-    fun latest(state: AppState, species: Species, most: Int): List<Gift> =
-        (newestFirst(state.pets[species]?.gifts.orEmpty()) + newestFirst(state.gifts)).distinct().take(most)
+    fun latest(state: AppState, id: PetId, most: Int): List<Gift> =
+        (newestFirst(state.pets[id]?.gifts.orEmpty()) + newestFirst(state.gifts)).distinct().take(most)
 
     private fun newestFirst(gifts: Map<Gift, Int>) = gifts.filterValues { it > 0 }.keys.reversed()
 
     /** Puts what waits beside this pet in its gallery. The pet is pleased about it. */
-    fun pickUp(state: AppState, species: Species, now: Long, zone: ZoneId): AppState {
-        val gift = waiting(state, species, now, zone) ?: return state
+    fun pickUp(state: AppState, id: PetId, now: Long, zone: ZoneId): AppState {
+        val gift = waiting(state, id, now, zone) ?: return state
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return state.withPet(species) { p ->
+        return state.withPet(id) { p ->
             p.at(now).copy(
                 // Taken out first, so the newest is always last: the widget's shelf shows the last three.
                 gifts = p.gifts - gift + (gift to (p.gifts[gift] ?: 0) + 1),

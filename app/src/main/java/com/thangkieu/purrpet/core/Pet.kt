@@ -6,7 +6,7 @@ import java.time.ZoneId
 import kotlin.random.Random
 
 /**
- * The kinds of pet, and all that sets one apart besides its drawings. You can have one of each. They are saved by
+ * The kinds of pet, and all that sets one apart besides its drawings. You can have several of each. They are saved by
  * name, and the names are also in the names of the picture files (pet_cat_baby_happy), so never rename or remove one.
  */
 @Serializable
@@ -14,8 +14,19 @@ enum class Species(val label: String, val home: Home, val chases: Chase, val hid
     Cat("Cat", Home.Room, Chase.Butterfly, HidingPlace.Box),
     Dog("Dog", Home.Room, Chase.Butterfly, HidingPlace.Box),
     Marimo("Marimo", Home.Bowl, Chase.Bubble, HidingPlace.Cup),
-    Fish("Fish", Home.Bowl, Chase.Bubble, HidingPlace.Pot),
+    Fish("Fish", Home.Bowl, Chase.Bubble, HidingPlace.Pot);
+
+    /** The id of the first pet of this kind. */
+    val first: PetId get() = PetId(name)
 }
+
+/**
+ * What a pet is saved under. The first of a kind has just the kind's name, "Cat", as when you could have only one of
+ * each, so pets and backups from then still read. The next are "Cat 2", "Cat 3" and so on.
+ */
+@Serializable
+@JvmInline
+value class PetId(val text: String)
 
 /** Where a pet lives: on the rug in the room, or in something of its own that stands there. */
 enum class Home { Room, Bowl }

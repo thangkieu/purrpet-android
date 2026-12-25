@@ -9,9 +9,12 @@ data class AppState(
     val themeMode: ThemeMode = ThemeMode.System,
     /** Your pets, one of each kind at most. They live here, not in a widget, so removing a widget keeps them. */
     val pets: Map<Species, Pet> = emptyMap(),
-    /** The album: how many of each gift you've picked up from your pets. */
+    /**
+     * The shared shelf: gifts from when all pets had one album. Nobody knows which pet gave them. New ones go in the
+     * pet's own gallery, [Pet.gifts].
+     */
     val gifts: Map<Gift, Int> = emptyMap(),
-    /** The last year you picked up each holiday treat. It comes once a year. */
+    /** The last year you picked up each holiday treat while the album was shared. */
     val treatYear: Map<Gift, Int> = emptyMap(),
     /** Which pet each widget shows, by widget id. */
     val widgetPet: Map<Int, Species> = emptyMap(),
@@ -25,8 +28,19 @@ data class AppState(
     fun backdropFor(widgetId: Int): Backdrop = styleFor(widgetId).backdrop
 
     fun petFor(widgetId: Int): Pet? = widgetPet[widgetId]?.let { pets[it] }
+
+    /** Changes a pet you have. The move that brings goes in its gallery. */
     fun withPet(species: Species, change: (Pet) -> Pet): AppState =
-        pets[species]?.let { copy(pets = pets + (species to change(it))) } ?: this
+        pets[species]?.let { copy(pets = pets + (species to change(it).let { p -> p.lastMove?.let { m -> p.copy(seen = p.seen + m) } ?: p })) } ?: this
+
+    /** Takes in a new pet called [name], or renames the one you have. Without a name it's called what it is. */
+    fun named(species: Species, name: String, now: Long): AppState {
+        val called = name.trim().ifBlank { species.label }
+        return copy(pets = pets + (species to (pets[species]?.copy(name = called) ?: Pet(species, called, savedAt = now))))
+    }
+
+    /** Lets a pet go, with its gallery. Its widgets ask for another. The shared shelf stays. */
+    fun without(species: Species): AppState = copy(pets = pets - species, widgetPet = widgetPet.filterValues { it != species })
 
     /** Forgets what was kept for widgets you removed from the home screen. The pets stay. */
     fun withoutWidgets(ids: Collection<Int>): AppState =

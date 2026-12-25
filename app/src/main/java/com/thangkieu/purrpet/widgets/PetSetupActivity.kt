@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +69,7 @@ import com.thangkieu.purrpet.core.WidgetStyle
 import com.thangkieu.purrpet.core.withBackdrop
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.ui.PurrPetTheme
+import com.thangkieu.purrpet.ui.StartOverDialog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -114,8 +114,7 @@ class PetSetupActivity : ComponentActivity() {
     private fun change(species: Species, how: (Pet) -> Pet) {
         val context = this
         lifecycleScope.launch {
-            state = Store.update(context) { st -> st.withPet(species, how) }
-            runCatching { PetWidget().updateAll(context) }
+            state = changePets(context) { it.withPet(species, how) }
         }
     }
 
@@ -124,9 +123,7 @@ class PetSetupActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         lifecycleScope.launch {
             Store.update(context) { st ->
-                val pet = st.pets[species]?.copy(name = name) ?: Pet(species, name, savedAt = now)
-                st.copy(
-                    pets = st.pets + (species to pet),
+                st.named(species, name, now).copy(
                     widgetPet = st.widgetPet + (widgetId to species),
                     widgetStyle = st.widgetStyle + (widgetId to style),
                 )
@@ -144,7 +141,7 @@ class PetSetupActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -> Pet) -> Unit, onSave: (Species, String, WidgetStyle) -> Unit) {
-    var species by remember { mutableStateOf(state.widgetPet[widgetId] ?: Species.Cat) }
+    var species by remember { mutableStateOf(state.widgetPet[widgetId] ?: state.pets.keys.firstOrNull() ?: Species.Cat) }
     var names by remember { mutableStateOf(Species.entries.associateWith { state.pets[it]?.name ?: "" }) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
     var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
@@ -180,10 +177,10 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
             }
             OutlinedTextField(
                 value = name,
-                onValueChange = { v -> names = names + (species to v.take(20)) },
+                onValueChange = { v -> names = names + (species to v.take(Pet.LONGEST_NAME)) },
                 singleLine = true,
                 label = { Text("Name") },
-                supportingText = { Text(if (have != null) "Your ${species.label.lowercase()} comes back as it was. A new name renames it." else "Up to 20 letters.") },
+                supportingText = { Text(if (have != null) "Your ${species.label.lowercase()} comes back as it was. A new name renames it." else "Up to ${Pet.LONGEST_NAME} letters.") },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (have != null) TextButton(onClick = { asking = true }) { Text("Start over with ${have.name}") }
@@ -199,31 +196,18 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
             if (titleTaps >= TESTER_TAPS && have != null) Tester(have) { onChange(species, it) }
         }
         Button(
-            onClick = { onSave(species, name.trim().ifBlank { species.label }, state.styleFor(widgetId).copy(look = look, festive = festive).withBackdrop(backdrop)) },
+            onClick = { onSave(species, name, state.styleFor(widgetId).copy(look = look, festive = festive).withBackdrop(backdrop)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
         ) {
             Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
         }
     }
-    if (asking && have != null) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text("Start over with ${have.name}?") },
-            text = {
-                Text(
-                    "${have.name} becomes a baby ${species.label.lowercase()} again. Its care days and any gifts still waiting are cleared, and this can't be undone. " +
-                        "Its name and your gift album stay.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { asking = false; onChange(species) { it.startOver(System.currentTimeMillis()) } }) { Text("Start over") } },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
-        )
-    }
+    if (asking && have != null) StartOverDialog(have, onClose = { asking = false }) { onChange(species) { it.startOver(System.currentTimeMillis()) } }
 }
 
 /** A kind of pet to pick: yours as it is now, or a new baby. */
 @Composable
-private fun PetCard(species: Species, pet: Pet?, on: Boolean, modifier: Modifier) {
+internal fun PetCard(species: Species, pet: Pet?, on: Boolean, modifier: Modifier) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,

@@ -6,24 +6,25 @@ A small pet that lives on your Android home screen: a cat, a dog, a marimo (a li
 - **Company:** tap the pet to stroke it, and it asks how you are.
 - **A surprise:** about one tap in 20, it does a somersault instead of its usual move.
 - **Hide and seek:** now and then Play starts a game. Tap the box, cup or pot you think it hides in.
-- **Gifts:** after a good day a gift waits beside the pet. Tap it, or the bubble over it, to put it in the pet album.
+- **Gifts:** after a good day a gift waits beside the pet. Tap it, or the bubble over it, to put it in the pet's gallery.
+- **A gallery for each pet:** its gifts, the ages it has grown to and the moves you've seen. Tap the pet in the app, or its name on the widget.
 - **Festive rooms:** the room is decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali. A switch in the widget's settings turns that off.
 - **Every size from 2×2 to 4×4** has its own layout. Hold the widget and choose its settings to pick the pet, its name, and a light, dark, frosted or see-through look.
 
-The app itself shows your pets and the album, and has the theme and the backup file in Settings. It asks for no permissions and never uses the internet. Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore, with the Purr suite's fonts, Nunito and Be Vietnam Pro.
+The app itself is where you add, rename, start over with or remove a pet and see its gallery. It has the theme and the backup file in Settings. It asks for no permissions and never uses the internet. Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore, with the Purr suite's fonts, Nunito and Be Vietnam Pro.
 
 ## Install on your phone
 
 1. On your phone, open this repository's **Releases** page and download **purrpet.apk** from the newest version (or from **latest**, the newest test build).
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
-3. Open Purr Pet and tap **Add to home screen**, then tap the new widget to pick a pet.
+3. Open Purr Pet and tap **Add to home screen**, then tap the new widget to pick a pet. Or add and name your pets in the app first.
 
 ## Bring your pet from Purr Widgets
 
 The pet widget began in [Purr Widgets](https://github.com/thangkieu/purrlook-android). To move your pets with their names, ages and gifts:
 
 1. In Purr Widgets, open Settings and tap **Export** under Backup file.
-2. In Purr Pet, open Settings and tap **Import** under Backup file, then pick that zip. Only the pets, the album and the theme are read from it.
+2. In Purr Pet, open Settings and tap **Import** under Backup file, then pick that zip. Only the pets, the album and the theme are read from it. That album was shared by all pets, so its gifts go on the shared shelf.
 
 Importing replaces the pets already in Purr Pet. From then on the two apps are separate: caring for a pet in one doesn't change the other.
 

@@ -157,7 +157,7 @@ class PetWidgetTest {
             runBlocking { PetWidget().updateAll(ctx) }
             val buttons = if (w == 160 && h == 168) 1 else 3
             assertTrue("$w x $h", waitFor("$w x $h") {
-                names().count { it.endsWith("out of 100") } == buttons && ("Open the gift album" in names()) == (h == 352) &&
+                names().count { it.endsWith("out of 100") } == buttons && ("Open the gallery" in names()) == (h == 352) &&
                     texts().count { it.endsWith("%") } == (if (w == 328 && h > 168) 3 else 0)
             })
         }
@@ -302,7 +302,7 @@ class PetWidgetTest {
             assertTrue("the gift takes a tap", tapOn(names().first { it.startsWith("Pick up the ") }))
             assertTrue("it says what you found", waitFor("found") { texts().any { it.startsWith("You found: ") } })
             assertTrue("a bubble says it's saved", "Saved!" in names() && "For you! Tap me" !in names())
-            assertTrue("it's in the album", runBlocking { Store.get(ctx).gifts.values.sum() } == 1)
+            assertTrue("it's in its gallery", runBlocking { Store.get(ctx).pets[Species.Cat]!!.gifts.values.sum() } == 1)
             assertTrue("still after the gift", waitFor("still") { onMain { all().none { it.id == R.id.pet_move } } })
         } else {
             assertTrue("no gift while it sleeps", names().none { it.startsWith("Pick up the ") })

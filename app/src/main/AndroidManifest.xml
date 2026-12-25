@@ -45,7 +45,7 @@
         </activity>
 
         <activity
-            android:name=".widgets.PetAlbumActivity"
+            android:name=".widgets.PetGalleryActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="" />

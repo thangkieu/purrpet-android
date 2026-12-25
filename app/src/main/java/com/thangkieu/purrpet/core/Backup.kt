@@ -3,7 +3,7 @@ package com.thangkieu.purrpet.core
 import kotlinx.serialization.Serializable
 
 /**
- * What a backup file holds: your pets, their gift album and the theme. Which widget shows which pet is left out,
+ * What a backup file holds: your pets with their galleries, the shared shelf of older gifts and the theme. Which widget shows which pet is left out,
  * because a new phone numbers its widgets afresh.
  *
  * Purr Widgets, where the pets used to live, writes the same fields in its own backup file among others, so never
@@ -19,12 +19,15 @@ data class Backup(
     val gifts: Map<Gift, Int> = emptyMap(),
     val treatYear: Map<Gift, Int> = emptyMap(),
 ) {
-    /** Puts the backup's pets, album and theme in place of those in [now]. The widgets on this phone stay. */
+    /** Puts the backup's pets, shared shelf and theme in place of those in [now]. The widgets on this phone stay. */
     fun over(now: AppState): AppState = now.copy(themeMode = themeMode, pets = pets, gifts = gifts, treatYear = treatYear)
 
     companion object {
-        /** Raise this when an older version of Purr Pet could no longer restore the backup correctly. */
-        const val VERSION = 1
+        /**
+         * Raise this when an older version of Purr Pet could no longer restore the backup correctly.
+         * 2: each pet has a gallery of its own, which version 1 would lose.
+         */
+        const val VERSION = 2
 
         fun of(s: AppState, now: Long) = Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear)
     }

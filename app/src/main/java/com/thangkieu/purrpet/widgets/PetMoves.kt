@@ -60,6 +60,16 @@ object PetMoves {
         else -> listOf("neutral", "play_2")
     }.map { PetArt.named(species, stage, it) }
 
+    /** The one drawing that stands for a move in the pet's gallery. A somersault is drawn the right way up, so turn it over. */
+    fun portrait(species: Species, stage: Stage, move: PetMove): Int = PetArt.named(
+        species, stage,
+        when {
+            move != PetMove.Flip -> "${fileName(move)}_${if (move == PetMove.Box) 3 else 4}"
+            flipIsPainted(species, stage) -> "flip_7"
+            else -> "play_2"
+        },
+    )
+
     /** The run, the shake and the surprise have a layout of their own; every other move shows 16 frames at an easy pace. */
     fun layout(species: Species, stage: Stage, move: PetMove): Int = when (move) {
         PetMove.Run -> R.layout.widget_pet_play

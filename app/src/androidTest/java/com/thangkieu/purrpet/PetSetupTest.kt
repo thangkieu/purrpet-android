@@ -42,9 +42,9 @@ class PetSetupTest {
 
     @Test fun startOverAsksFirstThenMakesItABabyAgain() {
         val now = System.currentTimeMillis()
-        val cat = Pet(Species.Cat, "Miu", savedAt = now, careDays = 20, goodDays = listOf("2026-01-01"))
+        val cat = Pet(Species.Cat, "Miu", savedAt = now, careDays = 20, goodDays = listOf("2026-01-01"), gifts = mapOf(Gift.Bell to 2))
         val dog = Pet(Species.Dog, "Bo", savedAt = now, careDays = 5)
-        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to cat, Species.Dog to dog), gifts = mapOf(Gift.Bell to 2)) } }
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to cat, Species.Dog to dog)) } }
         val activity = open()
 
         compose.onNodeWithText("Start over with Miu").performScrollTo().performClick()
@@ -60,7 +60,7 @@ class PetSetupTest {
         assertEquals(Stage.Baby, again.stage)
         assertEquals(emptyList<String>(), again.goodDays)
         assertEquals(dog, pets()[Species.Dog])
-        assertEquals(mapOf(Gift.Bell to 2), runBlocking { Store.get(ctx) }.gifts)
+        assertEquals(mapOf(Gift.Bell to 2), again.gifts)
         inst.runOnMainSync { activity.finish() }
     }
 

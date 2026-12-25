@@ -61,7 +61,8 @@ class PetTest {
         val fedAtNight = pet(food = 10.0).care(Care.Feed, night, zone)
         assertEquals(Mood.Eating, fedAtNight.mood(night + 1000, zone))
         assertEquals(Mood.Sleeping, fedAtNight.mood(night + 4000, zone))
-        assertEquals(Mood.Playing, pet().care(Care.Play, noon, zone).mood(noon + 2000, zone))
+        // After a surprise, so luck can't bring another.
+        assertEquals(Mood.Playing, pet().copy(lastMove = PetMove.Flip).care(Care.Play, noon, zone).mood(noon + 2000, zone))
         assertEquals(Mood.Happy, pet(clean = 10.0).care(Care.Clean, noon, zone).mood(noon + 2000, zone))
         // Night from 22:00 until 07:00.
         assertEquals(Mood.Sleeping, pet(food = 10.0, savedAt = at(2026, 12, 22, 6, 59)).mood(at(2026, 12, 22, 6, 59), zone))
@@ -76,7 +77,8 @@ class PetTest {
 
     @Test fun aMoveShowsOnlyForAMomentAfterItsTap() {
         Care.entries.forEach { c ->
-            val p = pet().care(c, noon, zone)
+            // The surprise never comes twice in a row, so luck can't bring it here.
+            val p = pet().copy(lastMove = PetMove.Flip).care(c, noon, zone)
             assertEquals(c, p.justMoved(noon)?.care)
             assertEquals(c, p.justMoved(noon + PetConfig.JUST_TAPPED_MS - 1)?.care)
             assertEquals(null, p.justMoved(noon + PetConfig.JUST_TAPPED_MS))

@@ -4,10 +4,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.Gift
@@ -43,16 +46,48 @@ class HomeTest {
     @Test fun petsShowOnceYouHaveThemAndSettingsOpens() {
         set(AppState())
         val activity = open()
-        waitForText("No pets yet. Add the widget to your home screen, then tap it to pick a pet and name it.")
-        compose.onNodeWithText("Pet album").assertDoesNotExist()
+        waitForText("No pets yet. Add one here, then put it on your home screen.")
+        compose.onNodeWithText("Shared shelf").assertDoesNotExist()
         set(AppState(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), gifts = mapOf(Gift.Bell to 1)))
         waitForText("Miu")
-        compose.onNodeWithText("1 of ${Gift.entries.size} gifts found. Your pet leaves one the morning after a good day.").assertExists()
+        compose.onNodeWithText("Shared shelf").assertExists()
         compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
         waitForText("Backup file")
         compose.onNodeWithText("Made with ❤️ by thangkieu in Singapore").assertExists()
         inst.runOnMainSync { activity.finish() }
     }
+
+    @Test fun aPetCanBeAddedRenamedAndRemovedInTheApp() {
+        set(AppState())
+        val activity = open()
+        waitForText("Add a pet")
+        compose.onNodeWithText("Add a pet").performScrollTo().performClick()
+        compose.onNodeWithText("Dog").performClick()
+        compose.onNodeWithText("Name").performTextInput("Bo")
+        compose.onNodeWithText("Add").performClick()
+        waitForText("Bo")
+        assertEquals(setOf(Species.Dog), pets().keys)
+
+        compose.onNodeWithText("Bo").performScrollTo().performClick()
+        waitForText("Manage Bo")
+        compose.onNodeWithText("Rename").performScrollTo().performClick()
+        compose.onNodeWithText("Name").performTextReplacement("Rex")
+        compose.onNodeWithText("Save").performClick()
+        waitForText("Manage Rex")
+
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals("Rex", pets().getValue(Species.Dog).name)
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        // The dialog's button is the last one.
+        compose.onAllNodesWithText("Remove").onLast().performClick()
+        // The page closes by itself, back to the app.
+        waitForText("No pets yet. Add one here, then put it on your home screen.")
+        assertEquals(emptyMap<Species, Pet>(), pets())
+        inst.runOnMainSync { activity.finish() }
+    }
+
+    private fun pets() = runBlocking { Store.get(ctx) }.pets
 
     private suspend fun note() = withTimeout(30_000) { FileBackup.status.first { it.busy == null && it.note != null }.note }
 

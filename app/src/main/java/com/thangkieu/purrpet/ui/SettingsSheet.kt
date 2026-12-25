@@ -112,7 +112,7 @@ private fun BackupFileSettings() {
         uri?.let { FileBackup.export(context, it) }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked = it }
-    Hint("Your pets, their gift album and the theme in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
+    Hint("Your pets with their galleries, and the theme, in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
     status.note?.let { Note(it) }
     status.busy?.let {
         Hint(it)
@@ -130,7 +130,7 @@ private fun BackupFileSettings() {
         AlertDialog(
             onDismissRequest = { picked = null },
             title = { Text("Import this backup?") },
-            text = { Text("It replaces the pets, the gift album and the theme in Purr Pet.") },
+            text = { Text("It replaces the pets, their galleries and the theme in Purr Pet.") },
             confirmButton = { TextButton(onClick = { picked = null; FileBackup.import(context, uri) }) { Text("Import") } },
             dismissButton = { TextButton(onClick = { picked = null }) { Text("Cancel") } },
         )

@@ -78,9 +78,11 @@ import com.thangkieu.purrpet.core.ThemeMode
 import com.thangkieu.purrpet.data.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -155,6 +157,14 @@ class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
+/** Changes your pets from one of the app's screens, and shows it on their widgets. It finishes even if the screen closes. */
+suspend fun changePets(context: Context, change: (AppState) -> AppState): AppState = withContext(NonCancellable) {
+    val state = Store.update(context, change)
+    PetClock.touch()
+    runCatching { PetWidget().updateAll(context.applicationContext) }
+    state
+}
+
 /** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. A question stays up a little longer. */
 private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppState, Species, Long, ZoneId) -> AppState) {
     val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
@@ -180,7 +190,7 @@ class StrokeCallback : ActionCallback {
         tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.stroke(now, zone) } }
 }
 
-/** A tap on the gift beside the pet puts it in the album. */
+/** A tap on the gift beside the pet puts it in the pet's gallery. */
 class GiftCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
         tapped(context, glanceId) { st, species, now, zone -> Gifts.pickUp(st, species, now, zone) }
@@ -287,7 +297,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val game = if (places != null) pet.hidingAt(now, zone) else null
     // Out of the way while the pet moves or hides.
     val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, pet.species, now, zone) else null
-    val shelf = Gifts.latest(state, 3)
+    val shelf = Gifts.latest(state, pet.species, 3)
     val context = LocalContext.current
     val measure = remember(context) { BubbleArt.measure(context) }
     val face = p.face
@@ -301,7 +311,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
         val scene = p.species.home.scene
         if (solid) Furniture(plan, room, now, zone, rug = scene == null && game == null, corner = game == null && plan.cornerShows(scene))
-        if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
+        if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(pet.species, shelf, room, solid) }
         if (game != null && places != null) {
             if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
             else HidingPlaces(p, game, places)
@@ -451,12 +461,12 @@ private fun Rug(color: ColorProvider) = Image(
     colorFilter = ColorFilter.tint(color), modifier = GlanceModifier.fillMaxSize(),
 )
 
-/** The last gifts you picked up. A tap opens the album. */
+/** The last gifts you picked up. A tap opens the pet's gallery. */
 @Composable
-private fun GiftShelf(gifts: List<Gift>, room: Room, board: Boolean) {
+private fun GiftShelf(species: Species, gifts: List<Gift>, room: Room, board: Boolean) {
     Column(
-        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current)))
-            .semantics { contentDescription = "Open the gift album" },
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, species)))
+            .semantics { contentDescription = "Open the gallery" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom) {
@@ -468,10 +478,10 @@ private fun GiftShelf(gifts: List<Gift>, room: Room, board: Boolean) {
     }
 }
 
-/** The name and how the pet is doing. A tap opens the album. */
+/** The name and how the pet is doing. A tap opens the pet's gallery. */
 @Composable
 private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?, line: Boolean) {
-    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 10.dp)) {
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, pet.species))).padding(top = 10.dp)) {
         Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (line) {
             // About 5.8 dp a letter. Without room for all of it, it leaves out the days.

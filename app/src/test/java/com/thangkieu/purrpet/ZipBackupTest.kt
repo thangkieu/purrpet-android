@@ -5,6 +5,7 @@ import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetMove
 import com.thangkieu.purrpet.core.Species
+import com.thangkieu.purrpet.core.Stage
 import com.thangkieu.purrpet.core.ThemeMode
 import com.thangkieu.purrpet.core.WidgetStyle
 import com.thangkieu.purrpet.data.BackupProblem
@@ -21,7 +22,7 @@ import java.util.zip.ZipOutputStream
 class ZipBackupTest {
     private val state = AppState(
         themeMode = ThemeMode.Dark,
-        pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5), Species.Fish to Pet(Species.Fish, "Bubbles", savedAt = 6)),
+        pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5, gifts = linkedMapOf(Gift.Shell to 3), treatYear = mapOf(Gift.National to 2026), seen = setOf(PetMove.Flip), grownTo = Stage.Adult), Species.Fish to Pet(Species.Fish, "Bubbles", savedAt = 6)),
         gifts = linkedMapOf(Gift.Bell to 2, Gift.Christmas to 1),
         treatYear = mapOf(Gift.Christmas to 2026),
         widgetPet = mapOf(4 to Species.Cat),
@@ -54,7 +55,16 @@ class ZipBackupTest {
         assertEquals(PetMove.Heart, cat.lastMove)
         assertEquals(listOf(Gift.Bell to 2, Gift.Christmas to 1), after.gifts.toList())
         assertEquals(mapOf(Gift.Christmas to 2026), after.treatYear)
+        // Its album was shared, so the pets' own galleries start empty.
+        assertEquals(emptyMap<Gift, Int>(), cat.gifts)
         assertEquals(ThemeMode.Dark, after.themeMode)
+    }
+
+    /** Written the way Purr Pet 1.0.0 did, before pets had galleries. */
+    @Test fun aBackupFromTheFirstVersionStillReads() {
+        val after = read(zip("purrpet-backup.json", """{"version":1,"madeAt":1,"themeMode":"Light","pets":{"Dog":{"species":"Dog","name":"Bo","careDays":4,"lastMove":"Run"}},"gifts":{"Bell":2},"treatYear":{"Christmas":2026}}""")).over(AppState())
+        assertEquals(Pet(Species.Dog, "Bo", careDays = 4, lastMove = PetMove.Run), after.pets.getValue(Species.Dog))
+        assertEquals(mapOf(Gift.Bell to 2), after.gifts)
     }
 
     @Test fun aFileWithoutPetsIsRefusedSoItWipesNothing() {
@@ -65,6 +75,6 @@ class ZipBackupTest {
         assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem(zip("notes.txt", "hello")))
         assertEquals("This isn't a backup file from Purr Pet or Purr Widgets.", problem("not a zip".encodeToByteArray()))
         assertEquals("This version of Purr Pet can't read the backup. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", "{")))
-        assertEquals("The backup was made by a newer version of Purr Pet. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", """{"version":2,"madeAt":1}""")))
+        assertEquals("The backup was made by a newer version of Purr Pet. Update Purr Pet and try again.", problem(zip("purrpet-backup.json", """{"version":3,"madeAt":1}""")))
     }
 }

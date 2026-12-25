@@ -39,15 +39,15 @@ enum class Care(val label: String) { Feed("Feed"), Play("Play"), Clean("Clean") 
 /**
  * What the pet does just after a tap, and the picture it has then. Each button has more than one move, so
  * you don't know which you'll get. Those without a button are for a tap on the pet itself, except [Flip]: the rare
- * surprise that any tap can bring.
+ * surprise that any tap can bring. The [label] is its name in the gallery.
  */
 @Serializable
-enum class PetMove(val care: Care?, val mood: Mood) {
-    Eat(Care.Feed, Mood.Eating), Snack(Care.Feed, Mood.Eating),
-    Run(Care.Play, Mood.Playing), Yarn(Care.Play, Mood.Playing), Box(Care.Play, Mood.Playing),
-    Shake(Care.Clean, Mood.Happy), Bath(Care.Clean, Mood.Happy),
-    Stroke(null, Mood.Happy), Heart(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
-    Flip(null, Mood.Happy),
+enum class PetMove(val care: Care?, val mood: Mood, val label: String) {
+    Eat(Care.Feed, Mood.Eating, "Mealtime"), Snack(Care.Feed, Mood.Eating, "Snack"),
+    Run(Care.Play, Mood.Playing, "Chase"), Yarn(Care.Play, Mood.Playing, "Playtime"), Box(Care.Play, Mood.Playing, "Peekaboo"),
+    Shake(Care.Clean, Mood.Happy, "Shake"), Bath(Care.Clean, Mood.Happy, "Bath"),
+    Stroke(null, Mood.Happy, "Tickles"), Heart(null, Mood.Happy, "Love"), Stretch(null, Mood.Happy, "Morning stretch"),
+    Grumble(null, Mood.Sleeping, "Woken up"), Flip(null, Mood.Happy, "Somersault"),
 }
 
 /**
@@ -145,6 +145,14 @@ data class Pet(
     val goodDays: List<String> = emptyList(),
     /** The last game of hide and seek, until the next tap on anything else. [hidingAt] says if it's still on. */
     val hiding: Hiding? = null,
+    /** Its gallery: how many of each gift you've picked up from it, the newest last. */
+    val gifts: Map<Gift, Int> = emptyMap(),
+    /** The last year it gave you each holiday treat. It comes once a year. */
+    val treatYear: Map<Gift, Int> = emptyMap(),
+    /** The moves you've seen it do, for its gallery. */
+    val seen: Set<PetMove> = emptySet(),
+    /** The oldest it had grown before you started over, so its gallery keeps those pictures. */
+    val grownTo: Stage = Stage.Baby,
     /** For testing only: the room it has on any day, or null to go by the date. */
     val testRoom: Festival? = null,
     /** For testing only: every tap brings the surprise, also at night. */
@@ -173,6 +181,12 @@ data class Pet(
             Stage.Adult -> null
         }
 
+    /** Whether it is, or once was, this old. */
+    fun reached(age: Stage): Boolean = age <= maxOf(stage, grownTo)
+
+    /** How much of its gallery is filled, out of [GALLERY]. */
+    val found: Int get() = gifts.count { it.value > 0 } + Stage.entries.count(::reached) + seen.size
+
     /** The needs as they are at [now]. If the clock went back, no time has passed. */
     fun at(now: Long): Pet {
         if (savedAt == 0L) return copy(savedAt = now)
@@ -185,8 +199,9 @@ data class Pet(
         )
     }
 
-    /** A baby again, as on its first day. Only the name stays; the gift album isn't the pet's own, so it stays too. */
-    fun startOver(now: Long): Pet = Pet(species, name, savedAt = now)
+    /** A baby again, as on its first day. Only its name and gallery stay. */
+    fun startOver(now: Long): Pet =
+        Pet(species, name, savedAt = now, gifts = gifts, treatYear = treatYear, seen = seen, grownTo = maxOf(stage, grownTo))
 
     /**
      * A tap on one of the buttons at [now]. It also counts towards today's care day. Where the widget [canHide] it,
@@ -329,6 +344,11 @@ data class Pet(
     private val config get() = PetConfig
 
     companion object {
+        /** All there is to find in a pet's gallery: the gifts, its ages and its moves. */
+        val GALLERY = Gift.entries.size + Stage.entries.size + PetMove.entries.size
+
+        const val LONGEST_NAME = 20
+
         fun asleep(now: Long, zone: ZoneId): Boolean {
             val h = Instant.ofEpochMilli(now).atZone(zone).hour
             return h >= PetConfig.SLEEP_FROM || h < PetConfig.SLEEP_UNTIL

@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrpet.core.Chase
 import com.thangkieu.purrpet.core.Hiding
 import com.thangkieu.purrpet.core.Pet
+import com.thangkieu.purrpet.core.PetConfig
 import com.thangkieu.purrpet.core.PetMove
 import com.thangkieu.purrpet.core.PetTalk
 import com.thangkieu.purrpet.core.Species
@@ -45,6 +46,7 @@ class PetWidgetTest {
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
     }
 
+    /** Its last move is the surprise, which never comes twice in a row, so the first tap brings a usual move. */
     private fun place(width: Int, height: Int, food: Double, careDays: Int = 0, species: Species = Species.Cat) {
         inst.runOnMainSync {
             host = AppWidgetHost(ctx, 4646)
@@ -55,7 +57,7 @@ class PetWidgetTest {
         runBlocking {
             Store.update(ctx) { st ->
                 st.copy(
-                    pets = st.pets + (species to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays)),
+                    pets = st.pets + (species to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays, lastMove = PetMove.Flip)),
                     widgetPet = st.widgetPet + (id to species),
                 )
             }
@@ -168,8 +170,8 @@ class PetWidgetTest {
         fun moving() = onMain { all().any { it.id == R.id.pet_move } }
         assertTrue("still before a tap", !moving())
         listOf("Feed" to "eating", "Play" to "playing", "Clean" to "happy").forEach { (button, word) ->
-            // Play sometimes hides the pet instead of moving it, but never after the box: that game has its own test.
-            if (button == "Play") runBlocking { Store.update(ctx) { st -> st.withPet(Species.Cat) { it.copy(lastMove = PetMove.Box) } } }
+            // No surprise after a surprise, and no hide and seek after a game: those have tests of their own.
+            runBlocking { Store.update(ctx) { st -> st.withPet(Species.Cat) { it.copy(lastMove = PetMove.Flip, hiding = Hiding(place = 0, since = 0)) } } }
             val target = onMain {
                 var v: View? = all().firstOrNull { it.contentDescription?.startsWith("$button Miu") == true }
                 while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
@@ -180,6 +182,21 @@ class PetWidgetTest {
             assertTrue("$button plays its move", waitFor("$button plays") { onMain { view.findViewById<View>(R.id.pet_main)?.animation != null } })
             assertTrue("still again after $button", waitFor("still after $button") { !moving() })
         }
+    }
+
+    @Test
+    fun theSurprisePlaysOnceThenThePetIsStillAgain() {
+        place(300, 340, food = 60.0)
+        assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
+        runBlocking {
+            Store.update(ctx) { st -> st.withPet(Species.Cat) { it.surprise(System.currentTimeMillis()) } }
+            PetClock.touch()
+            PetWidget().updateAll(ctx)
+        }
+        assertTrue("it plays", waitFor("surprise") { "Miu, happy" in names() && onMain { view.findViewById<View>(R.id.pet_main)?.animation != null } })
+        Thread.sleep(PetConfig.JUST_TAPPED_MS)
+        runBlocking { PetClock.touch(); PetWidget().updateAll(ctx) }
+        assertTrue("still again", waitFor("still") { onMain { all().none { it.id == R.id.pet_move } } })
     }
 
     @Test

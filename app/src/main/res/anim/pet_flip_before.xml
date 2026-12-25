@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The drawing it crouches in, until it leaps. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="360" android:fromAlpha="1" android:toAlpha="0" />
+</set>

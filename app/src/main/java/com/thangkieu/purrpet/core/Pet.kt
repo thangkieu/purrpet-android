@@ -38,7 +38,8 @@ enum class Care(val label: String) { Feed("Feed"), Play("Play"), Clean("Clean") 
 
 /**
  * What the pet does just after a tap, and the picture it has then. Each button has more than one move, so
- * you don't know which you'll get. The last three are for a tap on the pet itself.
+ * you don't know which you'll get. Those without a button are for a tap on the pet itself, except [Flip]: the rare
+ * surprise that any tap can bring.
  */
 @Serializable
 enum class PetMove(val care: Care?, val mood: Mood) {
@@ -46,6 +47,7 @@ enum class PetMove(val care: Care?, val mood: Mood) {
     Run(Care.Play, Mood.Playing), Yarn(Care.Play, Mood.Playing), Box(Care.Play, Mood.Playing),
     Shake(Care.Clean, Mood.Happy), Bath(Care.Clean, Mood.Happy),
     Stroke(null, Mood.Happy), Heart(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
+    Flip(null, Mood.Happy),
 }
 
 /**
@@ -102,6 +104,9 @@ object PetConfig {
     const val PLACES = 3
     const val HIDE_MS = 10 * 60_000L
 
+    /** One tap in this many brings the surprise somersault. */
+    const val SURPRISE_IN = 20
+
     /** Care days to grow up. */
     const val YOUNG_AT = 3
     const val ADULT_AT = 14
@@ -142,6 +147,8 @@ data class Pet(
     val hiding: Hiding? = null,
     /** For testing only: the room it has on any day, or null to go by the date. */
     val testRoom: Festival? = null,
+    /** For testing only: every tap brings the surprise, also at night. */
+    val testSurprise: Boolean = false,
 ) {
     val stage: Stage
         get() = when {
@@ -183,7 +190,7 @@ data class Pet(
 
     /**
      * A tap on one of the buttons at [now]. It also counts towards today's care day. Where the widget [canHide] it,
-     * Play may start a game of hide and seek instead of a move.
+     * Play may start a game of hide and seek instead of a move. Now and then it does its surprise instead.
      */
     fun care(what: Care, now: Long, zone: ZoneId, random: Random = Random.Default, canHide: Boolean = false): Pet {
         val p = at(now)
@@ -215,8 +222,17 @@ data class Pet(
             lastGift = null,
             hiding = null,
         )
+        // No question goes with this one: those are for a tap on the pet itself.
+        if (surprises(now, zone, random)) return done.copy(lastMove = PetMove.Flip, asked = null)
         return if (pick < moves.size) done else done.hide(now, random)
     }
+
+    /** Whether a tap at [now] brings the surprise. Never at night, or twice in a row, unless the tester wants it every time. */
+    private fun surprises(now: Long, zone: ZoneId, random: Random): Boolean =
+        testSurprise || (lastMove != PetMove.Flip && !asleep(now, zone) && random.nextInt(PetConfig.SURPRISE_IN) == 0)
+
+    /** The surprise at [now], without waiting for luck. For testing only. */
+    fun surprise(now: Long): Pet = copy(lastMove = PetMove.Flip, lastMoveAt = now, lastGift = null, asked = null, hiding = null)
 
     /** Starts a game of hide and seek at [now]. */
     fun hide(now: Long, random: Random = Random.Default): Pet =
@@ -236,11 +252,11 @@ data class Pet(
         if (it.found) justMoved(now) == PetMove.Box else now - it.since in 0 until PetConfig.HIDE_MS && !asleep(now, zone)
     }
 
-    /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. Then it asks how you are. */
+    /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. Now and then it does its surprise. Then it asks how you are. */
     fun stroke(now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
         val hour = Instant.ofEpochMilli(now).atZone(zone).hour
-        if (asleep(now, zone)) {
+        if (asleep(now, zone) && !testSurprise) {
             return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null, hiding = null, asked = PetTalk.pick(hour, asked, random))
         }
         val today = dateOf(now, zone)
@@ -248,7 +264,8 @@ data class Pet(
             fun_ = clamp(p.fun_ + PetConfig.STROKE),
             strokedOn = today,
             lastMove = when {
-                hour < PetConfig.MORNING_UNTIL && strokedOn != today -> PetMove.Stretch
+                hour < PetConfig.MORNING_UNTIL && strokedOn != today && !testSurprise -> PetMove.Stretch
+                surprises(now, zone, random) -> PetMove.Flip
                 random.nextBoolean() -> PetMove.Heart
                 else -> PetMove.Stroke
             },

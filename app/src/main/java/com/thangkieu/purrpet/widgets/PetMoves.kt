@@ -40,17 +40,36 @@ object PetMoves {
         else -> move.name.lowercase()
     }
 
-    /** Every frame of a move in the order it shows. */
-    fun frames(species: Species, stage: Stage, move: PetMove): List<Int> =
-        ORDER.getValue(move).map { PetArt.named(species, stage, "${fileName(move)}_$it") }
+    /**
+     * Which of the 12 drawings of the painted somersault each of its 32 frames shows. pet_flip_painted moves the pet
+     * to match: drawing 4 is the push off and drawing 10 the landing.
+     */
+    private val PAINTED_FLIP = listOf(1 to 2, 2 to 2, 3 to 2, 4 to 1, 5 to 2, 6 to 2, 7 to 6, 8 to 3, 9 to 3, 10 to 2, 11 to 2, 12 to 5)
+        .flatMap { (drawing, times) -> List(times) { drawing } }
 
-    /** The run and the shake have a layout of their own; every other move shows 16 frames at an easy pace. */
-    fun layout(move: PetMove): Int = when (move) {
+    /** Whether the pet has a somersault of its own at this age, flip_1 to flip_12 in the files. */
+    fun flipIsPainted(species: Species, stage: Stage): Boolean = PetArt.has(species, stage, "flip_1")
+
+    /**
+     * Every frame of a move in the order it shows. Until its somersault is painted, the pet crouches in the calm
+     * picture and rolls in the leap of the run, and the anim files do the rest.
+     */
+    fun frames(species: Species, stage: Stage, move: PetMove): List<Int> = when {
+        move != PetMove.Flip -> ORDER.getValue(move).map { "${fileName(move)}_$it" }
+        flipIsPainted(species, stage) -> PAINTED_FLIP.map { "flip_$it" }
+        else -> listOf("neutral", "play_2")
+    }.map { PetArt.named(species, stage, it) }
+
+    /** The run, the shake and the surprise have a layout of their own; every other move shows 16 frames at an easy pace. */
+    fun layout(species: Species, stage: Stage, move: PetMove): Int = when (move) {
         PetMove.Run -> R.layout.widget_pet_play
         PetMove.Shake -> R.layout.widget_pet_clean
+        PetMove.Flip -> if (flipIsPainted(species, stage)) R.layout.widget_pet_flip_painted else R.layout.widget_pet_flip
         else -> R.layout.widget_pet_move
     }
 
-    /** The first three moves end on the picture for their mood, the others on their own last drawing. */
-    fun endsOnMood(move: PetMove): Boolean = move == PetMove.Eat || move == PetMove.Run || move == PetMove.Shake
+    /** The first move of each button and a surprise that isn't painted end on the picture for their mood, the others on their own last drawing. */
+    fun endsOnMood(species: Species, stage: Stage, move: PetMove): Boolean =
+        move == PetMove.Eat || move == PetMove.Run || move == PetMove.Shake ||
+            (move == PetMove.Flip && !flipIsPainted(species, stage))
 }

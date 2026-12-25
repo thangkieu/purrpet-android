@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The surprise somersault: crouch, leap and roll forwards once, land, and hop twice for joy. A little smaller in the
+     air, to stay inside the widget. The launcher draws this at every screen refresh, so it has no frames to see.
+     Each step starts from where the one before it ends, and it all adds up to nothing. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <scale android:duration="280" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:fromXScale="1" android:toXScale="1.12" android:fromYScale="1" android:toYScale="0.8" android:pivotX="50%" android:pivotY="100%" />
+    <scale android:duration="140" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="300" android:fromXScale="1" android:toXScale="0.67" android:fromYScale="1" android:toYScale="0.9375" android:pivotX="50%" android:pivotY="100%" />
+    <rotate android:duration="780" android:interpolator="@android:anim/linear_interpolator" android:startOffset="400" android:fromDegrees="0" android:toDegrees="-360" android:pivotX="50%" android:pivotY="68%" />
+    <scale android:duration="160" android:interpolator="@android:anim/linear_interpolator" android:startOffset="1060" android:fromXScale="1" android:toXScale="1.3333" android:fromYScale="1" android:toYScale="1.3333" android:pivotX="50%" android:pivotY="100%" />
+    <scale android:duration="90" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1220" android:fromXScale="1" android:toXScale="1.14" android:fromYScale="1" android:toYScale="0.8" android:pivotX="50%" android:pivotY="100%" />
+    <scale android:duration="220" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:startOffset="1310" android:fromXScale="1" android:toXScale="0.8772" android:fromYScale="1" android:toYScale="1.25" android:pivotX="50%" android:pivotY="100%" />
+    <translate android:duration="430" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="360" android:fromYDelta="0" android:toYDelta="-30%" />
+    <translate android:duration="430" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="790" android:fromYDelta="0" android:toYDelta="30%" />
+    <translate android:duration="150" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1600" android:fromYDelta="0" android:toYDelta="-7%" />
+    <translate android:duration="150" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="1750" android:fromYDelta="0" android:toYDelta="7%" />
+    <translate android:duration="150" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1950" android:fromYDelta="0" android:toYDelta="-7%" />
+    <translate android:duration="150" android:interpolator="@android:anim/accelerate_interpolator" android:startOffset="2100" android:fromYDelta="0" android:toYDelta="7%" />
+</set>

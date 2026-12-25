@@ -15,13 +15,26 @@ class PetMovesTest {
     @Test
     fun everyPetHasEveryMoveWithDrawingsOfItsOwn() {
         val seen = mutableSetOf<Int>()
-        for (species in Species.entries) for (stage in Stage.entries.filter { PetArt.drawnAs(species, it) == it }) for (move in PetMove.entries) {
+        for (species in Species.entries) for (stage in Stage.entries.filter { PetArt.drawnAs(species, it) == it }) for (move in PetMove.entries - PetMove.Flip) {
             val frames = PetMoves.frames(species, stage, move)
             assertEquals("$species $stage $move", if (move == PetMove.Run) 32 else 16, frames.size)
             assertTrue("$species $stage $move", frames.toSet().size >= 5)
             assertTrue("$species $stage $move shares no drawing", frames.toSet().none { it in seen })
             seen += frames
         }
+    }
+
+    @Test
+    fun theSurpriseIsPaintedOrMadeFromPicturesThePetHas() {
+        for (species in Species.entries) for (stage in Stage.entries) {
+            val painted = PetMoves.flipIsPainted(species, stage)
+            val frames = PetMoves.frames(species, stage, PetMove.Flip)
+            assertEquals("$species $stage", if (painted) 32 else 2, frames.size)
+            assertEquals("$species $stage", if (painted) 12 else 2, frames.toSet().size)
+            assertEquals("$species $stage", !painted, PetMoves.endsOnMood(species, stage, PetMove.Flip))
+        }
+        assertTrue(PetMoves.flipIsPainted(Species.Cat, Stage.Baby))
+        assertTrue(PetMoves.flipIsPainted(Species.Dog, Stage.Young))
     }
 
     @Test

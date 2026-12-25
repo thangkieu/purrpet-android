@@ -37,8 +37,9 @@ class PetSetupTest {
         Intent(ctx, PetSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 987654),
     )
 
+    /** Between two screens there is a moment with nothing on show, so that counts as not there yet. */
     private fun waitForText(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 }
 
     @Test fun startOverAsksFirstThenMakesItABabyAgain() {
         val now = System.currentTimeMillis()

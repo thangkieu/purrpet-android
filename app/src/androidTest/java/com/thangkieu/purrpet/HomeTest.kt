@@ -41,8 +41,9 @@ class HomeTest {
 
     private fun set(state: AppState) = runBlocking { Store.update(ctx) { state } }
     private fun open() = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    /** Between two screens there is a moment with nothing on show, so that counts as not there yet. */
     private fun waitForText(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
 
     @Test fun petsShowOnceYouHaveThemAndSettingsOpens() {
         set(AppState())

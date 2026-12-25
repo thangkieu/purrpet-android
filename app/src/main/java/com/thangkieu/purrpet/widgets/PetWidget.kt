@@ -72,6 +72,7 @@ import com.thangkieu.purrpet.core.Hiding
 import com.thangkieu.purrpet.core.Mood
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetConfig
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.PetMove
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.ThemeMode
@@ -166,7 +167,7 @@ suspend fun changePets(context: Context, change: (AppState) -> AppState): AppSta
 }
 
 /** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. A question stays up a little longer. */
-private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppState, Species, Long, ZoneId) -> AppState) {
+private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppState, PetId, Long, ZoneId) -> AppState) {
     val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
     PetClock.touch()
     val now = PetClock.now.value
@@ -187,20 +188,20 @@ private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppSta
 /** A tap on the pet itself. */
 class StrokeCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
-        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.stroke(now, zone) } }
+        tapped(context, glanceId) { st, pet, now, zone -> st.withPet(pet) { it.stroke(now, zone) } }
 }
 
 /** A tap on the gift beside the pet puts it in the pet's gallery. */
 class GiftCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
-        tapped(context, glanceId) { st, species, now, zone -> Gifts.pickUp(st, species, now, zone) }
+        tapped(context, glanceId) { st, pet, now, zone -> Gifts.pickUp(st, pet, now, zone) }
 }
 
 /** A tap on one of the boxes in hide and seek. */
 class SeekCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val place = parameters[PLACE] ?: return
-        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.seek(place, now, zone) } }
+        tapped(context, glanceId) { st, pet, now, zone -> st.withPet(pet) { it.seek(place, now, zone) } }
     }
 
     companion object {
@@ -212,7 +213,7 @@ class SeekCallback : ActionCallback {
 class CareCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val what = parameters[CARE]?.let { name -> Care.entries.firstOrNull { it.name == name } } ?: return
-        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.care(what, now, zone, canHide = parameters[CAN_HIDE] == true) } }
+        tapped(context, glanceId) { st, pet, now, zone -> st.withPet(pet) { it.care(what, now, zone, canHide = parameters[CAN_HIDE] == true) } }
     }
 
     companion object {
@@ -272,13 +273,14 @@ private class Room(p: Palette, val decor: Decor?) {
 @Composable
 private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val size = LocalSize.current
+    val id = state.widgetPet[widgetId]
     val pet = state.petFor(widgetId)
     val zone = ZoneId.systemDefault()
     val solid = LocalPalette.current.solid
     val festival = if (solid && state.styleFor(widgetId).festive) pet?.testRoom ?: Festival.on(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) else null
     val room = Room(LocalPalette.current, festival?.decor)
     val card = GlanceModifier.fillMaxSize().background(room.wall).cornerRadius(24.dp)
-    if (pet == null) {
+    if (id == null || pet == null) {
         // A widget added from the app, or whose pet is gone, hasn't been through its setup yet.
         Column(modifier = card.clickable(actionStartActivity(PetSetupActivity.open(LocalContext.current, widgetId))).padding(12.dp)) {
             Text(
@@ -296,8 +298,8 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     // A widget too narrow for the boxes shows the pet as usual.
     val game = if (places != null) pet.hidingAt(now, zone) else null
     // Out of the way while the pet moves or hides.
-    val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, pet.species, now, zone) else null
-    val shelf = Gifts.latest(state, pet.species, 3)
+    val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, id, now, zone) else null
+    val shelf = Gifts.latest(state, id, 3)
     val context = LocalContext.current
     val measure = remember(context) { BubbleArt.measure(context) }
     val face = p.face
@@ -311,7 +313,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
         val scene = p.species.home.scene
         if (solid) Furniture(plan, room, now, zone, rug = scene == null && game == null, corner = game == null && plan.cornerShows(scene))
-        if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(pet.species, shelf, room, solid) }
+        if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(id, shelf, room, solid) }
         if (game != null && places != null) {
             if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
             else HidingPlaces(p, game, places)
@@ -328,7 +330,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
                     .semantics { contentDescription = "Stroke ${pet.name}" },
             ) {}
         }
-        if (question?.hides != Hides.Name) At(plan.name) { NameAndLine(p, plan, room, now, zone, game, line = plan.line && question?.hides != Hides.Line) }
+        if (question?.hides != Hides.Name) At(plan.name) { NameAndLine(id, p, plan, room, now, zone, game, line = plan.line && question?.hides != Hides.Line) }
         val grown = p.grown
         if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
         if (gift != null || bubble != null) Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
@@ -463,9 +465,9 @@ private fun Rug(color: ColorProvider) = Image(
 
 /** The last gifts you picked up. A tap opens the pet's gallery. */
 @Composable
-private fun GiftShelf(species: Species, gifts: List<Gift>, room: Room, board: Boolean) {
+private fun GiftShelf(id: PetId, gifts: List<Gift>, room: Room, board: Boolean) {
     Column(
-        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, species)))
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, id)))
             .semantics { contentDescription = "Open the gallery" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -480,8 +482,8 @@ private fun GiftShelf(species: Species, gifts: List<Gift>, room: Room, board: Bo
 
 /** The name and how the pet is doing. A tap opens the pet's gallery. */
 @Composable
-private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?, line: Boolean) {
-    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, pet.species))).padding(top = 10.dp)) {
+private fun NameAndLine(id: PetId, pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?, line: Boolean) {
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetGalleryActivity.open(LocalContext.current, id))).padding(top = 10.dp)) {
         Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (line) {
             // About 5.8 dp a letter. Without room for all of it, it leaves out the days.

@@ -26,17 +26,17 @@ import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.widgets.PetCard
 
-/** Picks one of the [kinds] you don't have yet and names it. */
+/** Picks a kind of pet and names it. */
 @Composable
-fun AddPetDialog(kinds: List<Species>, onClose: () -> Unit, onAdd: (Species, String) -> Unit) {
-    var species by rememberSaveable { mutableStateOf(kinds.first()) }
+fun AddPetDialog(onClose: () -> Unit, onAdd: (Species, String) -> Unit) {
+    var species by rememberSaveable { mutableStateOf(Species.entries.first()) }
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Add a pet") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                kinds.chunked(2).forEach { row ->
+                Species.entries.chunked(2).forEach { row ->
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { s -> PetCard(s, null, on = s == species, Modifier.weight(1f).fillMaxHeight().clickable { species = s }) }
                         if (row.size == 1) Spacer(Modifier.weight(1f))

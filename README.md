@@ -1,6 +1,6 @@
 # Purr Pet
 
-A small pet that lives on your Android home screen: a cat, a dog, a marimo (a little moss ball) or a goldfish. You can have one of each.
+A small pet that lives on your Android home screen: a cat, a dog, a marimo (a little moss ball) or a goldfish. You can have as many as you like, also several of a kind.
 
 - **Care:** tap Feed, Play or Clean on the widget. The ring on each button shows how full that need is. Good days of care make it grow from baby to young to adult.
 - **Company:** tap the pet to stroke it, and it asks how you are.

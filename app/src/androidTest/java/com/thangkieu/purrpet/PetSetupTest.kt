@@ -44,28 +44,28 @@ class PetSetupTest {
         val now = System.currentTimeMillis()
         val cat = Pet(Species.Cat, "Miu", savedAt = now, careDays = 20, goodDays = listOf("2026-01-01"), gifts = mapOf(Gift.Bell to 2))
         val dog = Pet(Species.Dog, "Bo", savedAt = now, careDays = 5)
-        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to cat, Species.Dog to dog)) } }
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat.first to cat, Species.Dog.first to dog)) } }
         val activity = open()
 
         compose.onNodeWithText("Start over with Miu").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
-        assertEquals(cat, pets()[Species.Cat])
+        assertEquals(cat, pets()[Species.Cat.first])
 
         compose.onNodeWithText("Start over with Miu").performScrollTo().performClick()
         compose.onNodeWithText("Start over").performClick()
         // The card shows what was saved, so by then it is saved.
         waitForText("Baby cat")
-        val again = pets().getValue(Species.Cat)
+        val again = pets().getValue(Species.Cat.first)
         assertEquals("Miu", again.name)
         assertEquals(Stage.Baby, again.stage)
         assertEquals(emptyList<String>(), again.goodDays)
-        assertEquals(dog, pets()[Species.Dog])
+        assertEquals(dog, pets()[Species.Dog.first])
         assertEquals(mapOf(Gift.Bell to 2), again.gifts)
         inst.runOnMainSync { activity.finish() }
     }
 
     @Test fun theFestiveRoomCanBeTurnedOffAndOnlyTheRoomHasIt() {
-        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), widgetPet = mapOf(987654 to Species.Cat), widgetStyle = emptyMap()) } }
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), widgetPet = mapOf(987654 to Species.Cat.first), widgetStyle = emptyMap()) } }
         open()
         compose.onNodeWithText("Frosted").performScrollTo().performClick()
         compose.onNodeWithText("Festive room").assertDoesNotExist()
@@ -76,7 +76,7 @@ class PetSetupTest {
     }
 
     @Test fun sevenTapsOnTheTitleLetATesterGrowThePet() {
-        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis()))) } }
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis()))) } }
         val activity = open()
         repeat(6) { compose.onNodeWithText("Pet").performClick() }
         compose.onNodeWithText("Tester: age").assertDoesNotExist()
@@ -85,12 +85,12 @@ class PetSetupTest {
 
         compose.onNodeWithText("Adult").performScrollTo().performClick()
         waitForText("Adult cat")
-        assertEquals(14, pets().getValue(Species.Cat).careDays)
+        assertEquals(14, pets().getValue(Species.Cat.first).careDays)
         compose.onNodeWithText("Young").performScrollTo().performClick()
         waitForText("Young cat")
         compose.onNodeWithText("Add a care day").performScrollTo().performClick()
         waitForText("Care days: 4. Young from 3, adult from 14.")
-        assertEquals(4, pets().getValue(Species.Cat).careDays)
+        assertEquals(4, pets().getValue(Species.Cat.first).careDays)
         inst.runOnMainSync { activity.finish() }
     }
 }

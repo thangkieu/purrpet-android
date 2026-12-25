@@ -9,10 +9,12 @@ import com.thangkieu.purrpet.core.Hiding
 import com.thangkieu.purrpet.core.Mood
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetConfig
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.PetMove
 import com.thangkieu.purrpet.core.PetTalk
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.Stage
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -194,8 +196,8 @@ class PetTest {
         assertEquals(null, p.asks(noon - 1))
         assertEquals(null, p.care(Care.Feed, noon + 1000, zone).asks(noon + 1000))
         assertEquals(null, p.hide(noon + 1000).asks(noon + 1000))
-        val st = AppState(pets = mapOf(Species.Cat to p.copy(goodDays = listOf("2026-01-01"))))
-        assertEquals(null, Gifts.pickUp(st, Species.Cat, noon + 1000, zone).pets.getValue(Species.Cat).asks(noon + 1000))
+        val st = AppState(pets = mapOf(Species.Cat.first to p.copy(goodDays = listOf("2026-01-01"))))
+        assertEquals(null, Gifts.pickUp(st, Species.Cat.first, noon + 1000, zone).pets.getValue(Species.Cat.first).asks(noon + 1000))
     }
 
     @Test fun strokingItStretchesInTheMorningAndGrumblesAtNight() {
@@ -241,26 +243,26 @@ class PetTest {
 
     @Test fun theShelfShowsTheNewestGiftsFirst() {
         val gifts = linkedMapOf(Gift.Bell to 1, Gift.Feather to 1, Gift.Shell to 1)
-        var st = AppState(pets = mapOf(Species.Cat to pet().copy(gifts = gifts), Species.Dog to Pet(Species.Dog, "Bo", gifts = mapOf(Gift.Crane to 1))), gifts = mapOf(Gift.Bell to 1, Gift.Button to 1))
-        assertEquals(listOf(Gift.Shell, Gift.Feather, Gift.Bell), Gifts.latest(st, Species.Cat, 3))
+        var st = AppState(pets = mapOf(Species.Cat.first to pet().copy(gifts = gifts), Species.Dog.first to Pet(Species.Dog, "Bo", gifts = mapOf(Gift.Crane to 1))), gifts = mapOf(Gift.Bell to 1, Gift.Button to 1))
+        assertEquals(listOf(Gift.Shell, Gift.Feather, Gift.Bell), Gifts.latest(st, Species.Cat.first, 3))
         // The shared shelf fills up what the pet hasn't given yet.
-        assertEquals(listOf(Gift.Crane, Gift.Button, Gift.Bell), Gifts.latest(st, Species.Dog, 3))
+        assertEquals(listOf(Gift.Crane, Gift.Button, Gift.Bell), Gifts.latest(st, Species.Dog.first, 3))
         // Found again, so it goes to the front.
-        st = st.withPet(Species.Cat) { it.copy(goodDays = listOf("2000-01-01")) }
-        val next = Gifts.waiting(st, Species.Cat, noon, zone)!!
-        st = Gifts.pickUp(st, Species.Cat, noon, zone)
-        assertEquals(next, Gifts.latest(st, Species.Cat, 3).first())
-        assertEquals(3, Gifts.latest(st, Species.Cat, 3).size)
+        st = st.withPet(Species.Cat.first) { it.copy(goodDays = listOf("2000-01-01")) }
+        val next = Gifts.waiting(st, Species.Cat.first, noon, zone)!!
+        st = Gifts.pickUp(st, Species.Cat.first, noon, zone)
+        assertEquals(next, Gifts.latest(st, Species.Cat.first, 3).first())
+        assertEquals(3, Gifts.latest(st, Species.Cat.first, 3).size)
     }
 
     @Test fun theGalleryKeepsEachMoveOnceAndSurvivesStartingOver() {
-        var st = AppState(pets = mapOf(Species.Cat to pet().copy(careDays = 5, gifts = mapOf(Gift.Bell to 2)), Species.Dog to Pet(Species.Dog, "Bo")))
-        assertEquals(1 + 2, st.pets[Species.Cat]!!.found)
-        repeat(2) { st = st.withPet(Species.Cat) { it.surprise(noon) } }
-        assertEquals(setOf(PetMove.Flip), st.pets[Species.Cat]!!.seen)
-        assertEquals(emptySet<PetMove>(), st.pets[Species.Dog]!!.seen)
-        st = st.withPet(Species.Cat) { it.startOver(noon) }
-        val again = st.pets[Species.Cat]!!
+        var st = AppState(pets = mapOf(Species.Cat.first to pet().copy(careDays = 5, gifts = mapOf(Gift.Bell to 2)), Species.Dog.first to Pet(Species.Dog, "Bo")))
+        assertEquals(1 + 2, st.pets[Species.Cat.first]!!.found)
+        repeat(2) { st = st.withPet(Species.Cat.first) { it.surprise(noon) } }
+        assertEquals(setOf(PetMove.Flip), st.pets[Species.Cat.first]!!.seen)
+        assertEquals(emptySet<PetMove>(), st.pets[Species.Dog.first]!!.seen)
+        st = st.withPet(Species.Cat.first) { it.startOver(noon) }
+        val again = st.pets[Species.Cat.first]!!
         assertEquals(Stage.Baby, again.stage)
         assertEquals(listOf(true, true, false), Stage.entries.map(again::reached))
         assertEquals(mapOf(Gift.Bell to 2), again.gifts)
@@ -272,53 +274,81 @@ class PetTest {
 
     @Test fun petsCanBeAddedRenamedAndRemovedWithoutTouchingTheOthers() {
         val dog = Pet(Species.Dog, "Bo", careDays = 4)
-        var st = AppState(pets = mapOf(Species.Dog to dog), gifts = mapOf(Gift.Bell to 1), widgetPet = mapOf(1 to Species.Dog, 2 to Species.Cat))
-        st = st.named(Species.Cat, "  Miu ", noon)
-        assertEquals(Pet(Species.Cat, "Miu", savedAt = noon), st.pets[Species.Cat])
-        st = st.named(Species.Dog, "Rex", noon)
-        assertEquals(dog.copy(name = "Rex"), st.pets[Species.Dog])
-        assertEquals("Fish", st.named(Species.Fish, " ", noon).pets[Species.Fish]!!.name)
-        st = st.without(Species.Cat)
-        assertEquals(setOf(Species.Dog), st.pets.keys)
-        assertEquals(mapOf(1 to Species.Dog), st.widgetPet)
+        var st = AppState(pets = mapOf(Species.Dog.first to dog), gifts = mapOf(Gift.Bell to 1), widgetPet = mapOf(1 to Species.Dog.first, 2 to Species.Cat.first))
+        st = st.withNew(Species.Cat, "  Miu ", noon)
+        assertEquals(Pet(Species.Cat, "Miu", savedAt = noon), st.pets[Species.Cat.first])
+        st = st.renamed(Species.Dog.first, "Rex")
+        assertEquals(dog.copy(name = "Rex"), st.pets[Species.Dog.first])
+        assertEquals("Fish", st.withNew(Species.Fish, " ", noon).pets[Species.Fish.first]!!.name)
+        st = st.without(Species.Cat.first)
+        assertEquals(setOf(Species.Dog.first), st.pets.keys)
+        assertEquals(mapOf(1 to Species.Dog.first), st.widgetPet)
         assertEquals(mapOf(Gift.Bell to 1), st.gifts)
+    }
+
+    @Test fun twoOfAKindLiveApart() {
+        var st = AppState().withNew(Species.Cat, "", noon).withNew(Species.Cat, "", noon).withNew(Species.Cat, "Miu", noon)
+        val (one, two, three) = st.pets.keys.toList()
+        assertEquals(listOf(PetId("Cat"), PetId("Cat 2"), PetId("Cat 3")), listOf(one, two, three))
+        assertEquals(listOf("Cat", "Cat 2", "Miu"), st.pets.values.map { it.name })
+        st = st.withPet(two) { it.surprise(noon).copy(goodDays = listOf("2000-01-01")) }
+        assertEquals(emptySet<PetMove>(), st.pets.getValue(one).seen)
+        val next = Gifts.waiting(st, two, noon, zone)!!
+        st = Gifts.pickUp(st, two, noon, zone)
+        assertEquals(mapOf(next to 1), st.pets.getValue(two).gifts)
+        assertEquals(emptyMap<Gift, Int>(), st.pets.getValue(one).gifts)
+        // Removing one leaves the other, and its id is free again.
+        st = st.copy(widgetPet = mapOf(1 to one, 2 to two)).without(one)
+        assertEquals(setOf(two, three), st.pets.keys)
+        assertEquals(mapOf(2 to two), st.widgetPet)
+        assertEquals(one, st.newId(Species.Cat))
+    }
+
+    /** What a phone has saved from when there was one pet of each kind. */
+    @Test fun petsSavedBeforeThereCouldBeTwoOfAKindStillRead() {
+        val old = """{"themeMode":"Dark","pets":{"Cat":{"species":"Cat","name":"Miu","careDays":9},"Fish":{"species":"Fish","name":"Nemo"}},"widgetPet":{"7":"Cat"}}"""
+        val st = Json.decodeFromString(AppState.serializer(), old)
+        assertEquals(Pet(Species.Cat, "Miu", careDays = 9), st.petFor(7))
+        assertEquals("Nemo", st.pets.getValue(Species.Fish.first).name)
+        val again = st.withNew(Species.Cat, "Momo", noon)
+        assertEquals(again, Json.decodeFromString(AppState.serializer(), Json.encodeToString(AppState.serializer(), again)))
     }
 
     @Test fun aGoodDayLeavesAGiftTheNextMorning() {
         val p = pet().care(Care.Feed, noon, zone).care(Care.Play, noon, zone)
-        var st = AppState(pets = mapOf(Species.Cat to p))
-        fun waiting(t: Long) = Gifts.waiting(st, Species.Cat, t, zone)
+        var st = AppState(pets = mapOf(Species.Cat.first to p))
+        fun waiting(t: Long) = Gifts.waiting(st, Species.Cat.first, t, zone)
         assertEquals(null, waiting(noon + hour))
         assertEquals(null, waiting(at(2026, 12, 23, 6, 59)))
         val seven = at(2026, 12, 23, 7)
         val gift = waiting(seven)!!
         assertEquals(null, gift.occasion)
         // Today's care doesn't cost you yesterday's gift, or the other way round.
-        st = st.withPet(Species.Cat) { it.care(Care.Feed, seven, zone).care(Care.Clean, seven, zone) }
-        assertEquals(gift, Gifts.waiting(st.withPet(Species.Cat) { it.copy(careDays = 1) }, Species.Cat, seven, zone))
-        st = Gifts.pickUp(st, Species.Cat, seven, zone)
-        assertEquals(1, st.pets[Species.Cat]!!.gifts.values.sum())
+        st = st.withPet(Species.Cat.first) { it.care(Care.Feed, seven, zone).care(Care.Clean, seven, zone) }
+        assertEquals(gift, Gifts.waiting(st.withPet(Species.Cat.first) { it.copy(careDays = 1) }, Species.Cat.first, seven, zone))
+        st = Gifts.pickUp(st, Species.Cat.first, seven, zone)
+        assertEquals(1, st.pets[Species.Cat.first]!!.gifts.values.sum())
         assertEquals("the shared shelf gets nothing new", emptyMap<Gift, Int>(), st.gifts)
-        assertNotEquals(null, st.pets[Species.Cat]!!.justFound(seven))
+        assertNotEquals(null, st.pets[Species.Cat.first]!!.justFound(seven))
         assertEquals(null, waiting(seven + hour))
-        assertEquals(st, Gifts.pickUp(st, Species.Cat, seven + hour, zone))
+        assertEquals(st, Gifts.pickUp(st, Species.Cat.first, seven + hour, zone))
         // 24 December: the gift for the 23rd, and one you don't have yet.
         val next = waiting(at(2026, 12, 24, 9))!!
-        assertEquals(0, st.pets[Species.Cat]!!.gifts[next] ?: 0)
+        assertEquals(0, st.pets[Species.Cat.first]!!.gifts[next] ?: 0)
         // A dog you don't have leaves nothing.
-        assertEquals(null, Gifts.waiting(st, Species.Dog, at(2026, 12, 24, 9), zone))
+        assertEquals(null, Gifts.waiting(st, Species.Dog.first, at(2026, 12, 24, 9), zone))
     }
 
     @Test fun theGalleryFillsBeforeAnythingComesTwiceAndGiftsPileUpToThree() {
-        var st = AppState(pets = mapOf(Species.Cat to pet(savedAt = at(2027, 4, 1, 9))))
+        var st = AppState(pets = mapOf(Species.Cat.first to pet(savedAt = at(2027, 4, 1, 9))))
         repeat(6) { i ->
-            st = st.withPet(Species.Cat) { it.care(Care.Feed, at(2027, 4, 1 + i, 9), zone).care(Care.Play, at(2027, 4, 1 + i, 9), zone) }
-            st = Gifts.pickUp(st, Species.Cat, at(2027, 4, 2 + i, 8), zone)
+            st = st.withPet(Species.Cat.first) { it.care(Care.Feed, at(2027, 4, 1 + i, 9), zone).care(Care.Play, at(2027, 4, 1 + i, 9), zone) }
+            st = Gifts.pickUp(st, Species.Cat.first, at(2027, 4, 2 + i, 8), zone)
         }
-        assertEquals(6, st.pets[Species.Cat]!!.gifts.size)
-        assertEquals(setOf(1), st.pets[Species.Cat]!!.gifts.values.toSet())
-        repeat(5) { i -> st = st.withPet(Species.Cat) { it.care(Care.Feed, at(2027, 5, 1 + i, 9), zone).care(Care.Play, at(2027, 5, 1 + i, 9), zone) } }
-        assertEquals(3, st.pets[Species.Cat]!!.goodDays.size)
+        assertEquals(6, st.pets[Species.Cat.first]!!.gifts.size)
+        assertEquals(setOf(1), st.pets[Species.Cat.first]!!.gifts.values.toSet())
+        repeat(5) { i -> st = st.withPet(Species.Cat.first) { it.care(Care.Feed, at(2027, 5, 1 + i, 9), zone).care(Care.Play, at(2027, 5, 1 + i, 9), zone) } }
+        assertEquals(3, st.pets[Species.Cat.first]!!.goodDays.size)
     }
 
     @Test fun holidayTreatsComeOnSingaporesDatesOnceAYear() {
@@ -333,15 +363,15 @@ class PetTest {
         assertEquals(Gift.Christmas, on(2026, 12, 27))
         assertEquals(null, on(2026, 12, 28))
 
-        var st = AppState(pets = mapOf(Species.Cat to pet(), Species.Dog to Pet(Species.Dog, "Bo")))
+        var st = AppState(pets = mapOf(Species.Cat.first to pet(), Species.Dog.first to Pet(Species.Dog, "Bo")))
         // One you picked up while the album was shared doesn't come again that year.
-        assertEquals(null, Gifts.waiting(st.copy(treatYear = mapOf(Gift.Christmas to 2026)), Species.Cat, at(2026, 12, 25, 9), zone))
-        st = Gifts.pickUp(st, Species.Cat, at(2026, 12, 25, 9), zone)
-        assertEquals(mapOf(Gift.Christmas to 1), st.pets[Species.Cat]!!.gifts)
+        assertEquals(null, Gifts.waiting(st.copy(treatYear = mapOf(Gift.Christmas to 2026)), Species.Cat.first, at(2026, 12, 25, 9), zone))
+        st = Gifts.pickUp(st, Species.Cat.first, at(2026, 12, 25, 9), zone)
+        assertEquals(mapOf(Gift.Christmas to 1), st.pets[Species.Cat.first]!!.gifts)
         // Each pet brings its own.
-        assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Dog, at(2026, 12, 26, 9), zone))
-        assertEquals(null, Gifts.waiting(st, Species.Cat, at(2026, 12, 26, 9), zone))
-        assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Cat, at(2027, 12, 25, 9), zone))
+        assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Dog.first, at(2026, 12, 26, 9), zone))
+        assertEquals(null, Gifts.waiting(st, Species.Cat.first, at(2026, 12, 26, 9), zone))
+        assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Cat.first, at(2027, 12, 25, 9), zone))
     }
 
     @Test fun theRoomIsDecoratedFromAWeekBeforeEachHoliday() {

@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Pet
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.data.FileBackup
 import com.thangkieu.purrpet.data.Store
@@ -48,7 +49,7 @@ class HomeTest {
         val activity = open()
         waitForText("No pets yet. Add one here, then put it on your home screen.")
         compose.onNodeWithText("Shared shelf").assertDoesNotExist()
-        set(AppState(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), gifts = mapOf(Gift.Bell to 1)))
+        set(AppState(pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), gifts = mapOf(Gift.Bell to 1)))
         waitForText("Miu")
         compose.onNodeWithText("Shared shelf").assertExists()
         compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
@@ -66,7 +67,7 @@ class HomeTest {
         compose.onNodeWithText("Name").performTextInput("Bo")
         compose.onNodeWithText("Add").performClick()
         waitForText("Bo")
-        assertEquals(setOf(Species.Dog), pets().keys)
+        assertEquals(setOf(Species.Dog.first), pets().keys)
 
         compose.onNodeWithText("Bo").performScrollTo().performClick()
         waitForText("Manage Bo")
@@ -77,13 +78,32 @@ class HomeTest {
 
         compose.onNodeWithText("Remove").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
-        assertEquals("Rex", pets().getValue(Species.Dog).name)
+        assertEquals("Rex", pets().getValue(Species.Dog.first).name)
         compose.onNodeWithText("Remove").performScrollTo().performClick()
         // The dialog's button is the last one.
         compose.onAllNodesWithText("Remove").onLast().performClick()
         // The page closes by itself, back to the app.
         waitForText("No pets yet. Add one here, then put it on your home screen.")
-        assertEquals(emptyMap<Species, Pet>(), pets())
+        assertEquals(emptyMap<PetId, Pet>(), pets())
+        inst.runOnMainSync { activity.finish() }
+    }
+
+    @Test fun aSecondPetOfAKindHasAPageOfItsOwn() {
+        set(AppState(pets = mapOf(Species.Dog.first to Pet(Species.Dog, "Bo", savedAt = System.currentTimeMillis()))))
+        val activity = open()
+        waitForText("Bo")
+        compose.onNodeWithText("Add a pet").performScrollTo().performClick()
+        compose.onNodeWithText("Dog").performClick()
+        compose.onNodeWithText("Name").performTextInput("Rex")
+        compose.onNodeWithText("Add").performClick()
+        waitForText("Rex")
+        assertEquals(listOf("Bo", "Rex"), pets().values.map { it.name })
+
+        compose.onNodeWithText("Rex").performScrollTo().performClick()
+        waitForText("Manage Rex")
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        compose.onAllNodesWithText("Remove").onLast().performClick()
+        compose.waitUntil(10_000) { pets().values.map { it.name } == listOf("Bo") }
         inst.runOnMainSync { activity.finish() }
     }
 
@@ -95,13 +115,13 @@ class HomeTest {
         val zip = File(ctx.cacheDir, "test-backup.zip")
         try {
             val cat = Pet(Species.Cat, "Miu", savedAt = 5, careDays = 6)
-            set(AppState(pets = mapOf(Species.Cat to cat)))
+            set(AppState(pets = mapOf(Species.Cat.first to cat)))
             FileBackup.export(ctx, Uri.fromFile(zip))
             assertEquals("Exported.", note())
-            set(AppState(pets = mapOf(Species.Dog to Pet(Species.Dog, "Bo"))))
+            set(AppState(pets = mapOf(Species.Dog.first to Pet(Species.Dog, "Bo"))))
             FileBackup.import(ctx, Uri.fromFile(zip))
             assertEquals(FileBackup.IMPORTED, note())
-            assertEquals(mapOf(Species.Cat to cat), Store.get(ctx).pets)
+            assertEquals(mapOf(Species.Cat.first to cat), Store.get(ctx).pets)
         } finally {
             zip.delete()
         }

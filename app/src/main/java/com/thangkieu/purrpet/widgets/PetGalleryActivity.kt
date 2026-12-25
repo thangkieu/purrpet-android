@@ -47,8 +47,8 @@ import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Mood
 import com.thangkieu.purrpet.core.Pet
+import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.PetMove
-import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.Stage
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.ui.Hint
@@ -70,16 +70,16 @@ class PetGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val species = intent?.getStringExtra(SPECIES)?.let { name -> Species.entries.firstOrNull { it.name == name } }
+        val id = intent?.getStringExtra(PET)?.let(::PetId)
         setContent {
             val state by remember { Store.data(this) }.collectAsState(initial = null)
             val s = state ?: return@setContent
             PurrPetTheme(s.themeMode.isDark(isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val pet = s.pets[species]
+                    val pet = s.pets[id]
                     when {
-                        species == null -> SharedShelf(s.gifts)
-                        pet != null -> Gallery(pet, now.longValue, ::change)
+                        id == null -> SharedShelf(s.gifts)
+                        pet != null -> Gallery(id, pet, now.longValue, ::change)
                         // It was removed, here or by importing a backup.
                         else -> LaunchedEffect(Unit) { finish() }
                     }
@@ -101,13 +101,13 @@ class PetGalleryActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val SPECIES = "species"
+        private const val PET = "pet"
 
         /** The page of this pet, or the shared shelf without one. */
-        fun open(context: Context, species: Species?) = Intent(context, PetGalleryActivity::class.java)
-            .putExtra(SPECIES, species?.name)
+        fun open(context: Context, id: PetId?) = Intent(context, PetGalleryActivity::class.java)
+            .putExtra(PET, id?.text)
             // Glance tells two widgets' taps apart by this.
-            .setData(Uri.parse("purrpet://gallery/${species?.name.orEmpty()}"))
+            .setData(Uri.fromParts("purrpet", "gallery/${id?.text.orEmpty()}", null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
@@ -119,7 +119,7 @@ private fun Page(content: @Composable () -> Unit) = Column(
 ) { content() }
 
 @Composable
-internal fun Gallery(saved: Pet, now: Long, onChange: ((AppState) -> AppState) -> Unit) {
+internal fun Gallery(id: PetId, saved: Pet, now: Long, onChange: ((AppState) -> AppState) -> Unit) {
     val zone = ZoneId.systemDefault()
     val species = saved.species
     val (treats, gifts) = Gift.entries.partition { it.occasion != null }
@@ -153,14 +153,14 @@ internal fun Gallery(saved: Pet, now: Long, onChange: ((AppState) -> AppState) -
             Hint("One waits on each holiday and for two days after.")
             Shelf(treats, saved.gifts)
         }
-        Manage(saved, onChange)
+        Manage(id, saved, onChange)
     }
 }
 
 private enum class Asking { Rename, StartOver, Remove }
 
 @Composable
-private fun Manage(pet: Pet, onChange: ((AppState) -> AppState) -> Unit) {
+private fun Manage(id: PetId, pet: Pet, onChange: ((AppState) -> AppState) -> Unit) {
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     Section("Manage ${pet.name}") {
         OutlinedButton(onClick = { asking = Asking.Rename }, modifier = Modifier.fillMaxWidth()) { Text("Rename") }
@@ -173,9 +173,9 @@ private fun Manage(pet: Pet, onChange: ((AppState) -> AppState) -> Unit) {
     }
     val close = { asking = null }
     when (asking) {
-        Asking.Rename -> RenameDialog(pet, close) { name -> onChange { st -> if (pet.species in st.pets) st.named(pet.species, name, System.currentTimeMillis()) else st } }
-        Asking.StartOver -> StartOverDialog(pet, close) { onChange { st -> st.withPet(pet.species) { it.startOver(System.currentTimeMillis()) } } }
-        Asking.Remove -> RemoveDialog(pet, close) { onChange { it.without(pet.species) } }
+        Asking.Rename -> RenameDialog(pet, close) { name -> onChange { it.renamed(id, name) } }
+        Asking.StartOver -> StartOverDialog(pet, close) { onChange { st -> st.withPet(id) { it.startOver(System.currentTimeMillis()) } } }
+        Asking.Remove -> RemoveDialog(pet, close) { onChange { it.without(id) } }
         null -> {}
     }
 }

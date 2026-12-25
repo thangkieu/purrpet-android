@@ -15,7 +15,7 @@ data class Backup(
     /** When it was made, in milliseconds since 1970. */
     val madeAt: Long,
     val themeMode: ThemeMode = ThemeMode.System,
-    val pets: Map<Species, Pet> = emptyMap(),
+    val pets: Map<PetId, Pet> = emptyMap(),
     val gifts: Map<Gift, Int> = emptyMap(),
     val treatYear: Map<Gift, Int> = emptyMap(),
 ) {
@@ -26,8 +26,9 @@ data class Backup(
         /**
          * Raise this when an older version of Purr Pet could no longer restore the backup correctly.
          * 2: each pet has a gallery of its own, which version 1 would lose.
+         * 3: there can be several pets of a kind.
          */
-        const val VERSION = 2
+        const val VERSION = 3
 
         fun of(s: AppState, now: Long) = Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear)
     }

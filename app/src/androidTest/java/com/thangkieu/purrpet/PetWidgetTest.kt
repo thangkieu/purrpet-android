@@ -57,8 +57,8 @@ class PetWidgetTest {
         runBlocking {
             Store.update(ctx) { st ->
                 st.copy(
-                    pets = st.pets + (species to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays, lastMove = PetMove.Flip)),
-                    widgetPet = st.widgetPet + (id to species),
+                    pets = st.pets + (species.first to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays, lastMove = PetMove.Flip)),
+                    widgetPet = st.widgetPet + (id to species.first),
                 )
             }
         }
@@ -124,7 +124,7 @@ class PetWidgetTest {
             v
         }
         assertTrue("Feed takes a tap", onMain { feed?.performClick() == true })
-        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.food } > 60 })
+        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat.first]!!.food } > 60 })
         assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
         Log.i(TAG, "after feed: ${names()}")
     }
@@ -137,13 +137,13 @@ class PetWidgetTest {
             "Miu" in texts() && "Stroke Miu" in n && n.any { it.startsWith("Feed Miu") } && n.none { it.startsWith("Play Miu") || it.startsWith("Clean Miu") }
         })
         assertTrue("the button takes a tap", tapOn(names().first { it.startsWith("Feed Miu") }))
-        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.food } > 50 })
+        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat.first]!!.food } > 50 })
         assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
         assertTrue("another need is the lowest now", waitFor("next need") { names().any { it.startsWith("Play Miu") || it.startsWith("Clean Miu") || it.startsWith("Feed Miu, food 5") || it.startsWith("Feed Miu, food 6") } })
-        val fun_ = runBlocking { Store.get(ctx).pets[Species.Cat]!!.fun_ }
+        val fun_ = runBlocking { Store.get(ctx).pets[Species.Cat.first]!!.fun_ }
         assertTrue("the pet takes a tap", tapOn("Stroke Miu"))
         if (!Pet.asleep(System.currentTimeMillis(), java.time.ZoneId.systemDefault())) {
-            assertTrue("stroked", waitFor("stroked") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.fun_ } > fun_ })
+            assertTrue("stroked", waitFor("stroked") { runBlocking { Store.get(ctx).pets[Species.Cat.first]!!.fun_ } > fun_ })
         }
     }
 
@@ -171,7 +171,7 @@ class PetWidgetTest {
         assertTrue("still before a tap", !moving())
         listOf("Feed" to "eating", "Play" to "playing", "Clean" to "happy").forEach { (button, word) ->
             // No surprise after a surprise, and no hide and seek after a game: those have tests of their own.
-            runBlocking { Store.update(ctx) { st -> st.withPet(Species.Cat) { it.copy(lastMove = PetMove.Flip, hiding = Hiding(place = 0, since = 0)) } } }
+            runBlocking { Store.update(ctx) { st -> st.withPet(Species.Cat.first) { it.copy(lastMove = PetMove.Flip, hiding = Hiding(place = 0, since = 0)) } } }
             val target = onMain {
                 var v: View? = all().firstOrNull { it.contentDescription?.startsWith("$button Miu") == true }
                 while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
@@ -189,7 +189,7 @@ class PetWidgetTest {
         place(300, 340, food = 60.0)
         assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
         runBlocking {
-            Store.update(ctx) { st -> st.withPet(Species.Cat) { it.surprise(System.currentTimeMillis()) } }
+            Store.update(ctx) { st -> st.withPet(Species.Cat.first) { it.surprise(System.currentTimeMillis()) } }
             PetClock.touch()
             PetWidget().updateAll(ctx)
         }
@@ -224,8 +224,8 @@ class PetWidgetTest {
                 Store.update(ctx) { st ->
                     val now = System.currentTimeMillis()
                     st.copy(
-                        pets = st.pets + (species to Pet(species, name, savedAt = now, lastMove = move, lastMoveAt = now)),
-                        widgetPet = st.widgetPet + (id to species),
+                        pets = st.pets + (species.first to Pet(species, name, savedAt = now, lastMove = move, lastMoveAt = now)),
+                        widgetPet = st.widgetPet + (id to species.first),
                     )
                 }
                 PetClock.touch()
@@ -248,7 +248,7 @@ class PetWidgetTest {
         val now = System.currentTimeMillis()
         if (Pet.asleep(now, java.time.ZoneId.systemDefault())) return
         runBlocking {
-            Store.update(ctx) { st -> st.withPet(Species.Cat) { it.copy(hiding = Hiding(place = 1, since = now), lastMove = null) } }
+            Store.update(ctx) { st -> st.withPet(Species.Cat.first) { it.copy(hiding = Hiding(place = 1, since = now), lastMove = null) } }
             PetClock.touch()
             PetWidget().updateAll(ctx)
         }
@@ -291,7 +291,7 @@ class PetWidgetTest {
     fun aTapOnThePetStrokesItAndATapOnTheGiftKeepsIt() {
         place(300, 340, food = 60.0, careDays = 5)
         runBlocking {
-            Store.update(ctx) { st -> st.copy(gifts = emptyMap(), treatYear = emptyMap()).withPet(Species.Cat) { it.copy(goodDays = listOf("2026-01-01")) } }
+            Store.update(ctx) { st -> st.copy(gifts = emptyMap(), treatYear = emptyMap()).withPet(Species.Cat.first) { it.copy(goodDays = listOf("2026-01-01")) } }
             PetWidget().updateAll(ctx)
         }
         assertTrue("large widget never showed", waitFor("large") { "Stroke Miu" in names() })
@@ -302,7 +302,7 @@ class PetWidgetTest {
             assertTrue("the gift takes a tap", tapOn(names().first { it.startsWith("Pick up the ") }))
             assertTrue("it says what you found", waitFor("found") { texts().any { it.startsWith("You found: ") } })
             assertTrue("a bubble says it's saved", "Saved!" in names() && "For you! Tap me" !in names())
-            assertTrue("it's in its gallery", runBlocking { Store.get(ctx).pets[Species.Cat]!!.gifts.values.sum() } == 1)
+            assertTrue("it's in its gallery", runBlocking { Store.get(ctx).pets[Species.Cat.first]!!.gifts.values.sum() } == 1)
             assertTrue("still after the gift", waitFor("still") { onMain { all().none { it.id == R.id.pet_move } } })
         } else {
             assertTrue("no gift while it sleeps", names().none { it.startsWith("Pick up the ") })

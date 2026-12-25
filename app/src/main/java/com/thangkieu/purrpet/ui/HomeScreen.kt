@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.Care
 import com.thangkieu.purrpet.core.Pet
-import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.widgets.PetArt
 import com.thangkieu.purrpet.widgets.PetGalleryActivity
 import com.thangkieu.purrpet.widgets.PetWidgetReceiver
@@ -61,18 +60,15 @@ fun HomeScreen(state: AppState, now: Long) {
         ScreenTitle("Purr Pet", "A little friend on your home screen", onSettings = { settings = true })
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PurrCover()
-            val left = Species.entries - state.pets.keys
             Section("Your pets") {
                 if (state.pets.isEmpty()) {
                     Hint("No pets yet. Add one here, then put it on your home screen.")
                     Hint("Had one in Purr Widgets? Export a backup file in its Settings, then import it in the Settings here.")
                 } else {
-                    state.pets.values.forEach { pet -> PetRow(pet, now) { context.startActivity(PetGalleryActivity.open(context, pet.species)) } }
+                    state.pets.forEach { (id, pet) -> PetRow(pet, now) { context.startActivity(PetGalleryActivity.open(context, id)) } }
                     Hint("Tap a pet for its gallery, or to rename or remove it. Feed, play with and clean your pets on the widget.")
                 }
-                if (left.isNotEmpty()) {
-                    OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add a pet") }
-                }
+                OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add a pet") }
                 AddWidget()
             }
             if (state.gifts.any { it.value > 0 }) Section(
@@ -81,8 +77,8 @@ fun HomeScreen(state: AppState, now: Long) {
             ) {
                 Hint("Gifts from when all your pets shared one album.")
             }
-            if (adding && left.isNotEmpty()) AddPetDialog(left, onClose = { adding = false }) { species, name ->
-                scope.launch { changePets(context) { it.named(species, name, System.currentTimeMillis()) } }
+            if (adding) AddPetDialog(onClose = { adding = false }) { species, name ->
+                scope.launch { changePets(context) { it.withNew(species, name, System.currentTimeMillis()) } }
             }
         }
     }

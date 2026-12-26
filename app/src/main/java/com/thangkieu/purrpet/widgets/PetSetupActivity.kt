@@ -70,6 +70,7 @@ import com.thangkieu.purrpet.core.WidgetStyle
 import com.thangkieu.purrpet.core.withBackdrop
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.ui.PurrPetTheme
+import com.thangkieu.purrpet.ui.coverSeed
 import com.thangkieu.purrpet.ui.StartOverDialog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -93,7 +94,7 @@ class PetSetupActivity : ComponentActivity() {
         }
         state = runCatching { runBlocking { Store.get(this@PetSetupActivity) } }.getOrDefault(AppState())
         setContent {
-            PurrPetTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
+            PurrPetTheme(state.themeMode.isDark(isSystemInDarkTheme()), coverSeed()) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PetSetup(widgetId, state, ::change) { pick, name, style -> save(pick, name, style) }
                 }

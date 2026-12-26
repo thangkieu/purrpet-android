@@ -13,6 +13,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -21,6 +22,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.thangkieu.purrpet.R
+import uk.purrspective.covers.hueAndChroma
+import uk.purrspective.covers.oklch
 
 /** The Purr suite's soft pastels, shared with Purrdo and Purr Journal. */
 object Pastel {
@@ -106,6 +109,25 @@ fun purrColorScheme(dark: Boolean): ColorScheme =
         )
     }
 
+/** The same colours with the cover's in place of the violet. [seed] is the one the photo or video asks for. */
+fun ColorScheme.tintedBy(seed: Int, dark: Boolean): ColorScheme {
+    val (hue, strength) = Color(seed).hueAndChroma()
+    val c = strength.coerceAtMost(.12f)
+    val container = if (dark) oklch(.36f, c * .6f, hue) else oklch(.91f, c * .35f, hue)
+    val onContainer = if (dark) oklch(.91f, c * .35f, hue) else oklch(.32f, c * .8f, hue)
+    val tinted = copy(
+        primary = if (dark) oklch(.8f, c * .9f, hue) else oklch(.48f, c, hue),
+        onPrimary = if (dark) oklch(.24f, c * .7f, hue) else Color.White,
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
+        secondaryContainer = container,
+        onSecondaryContainer = onContainer,
+        inversePrimary = if (dark) oklch(.48f, c, hue) else oklch(.8f, c * .9f, hue),
+    )
+    // The page has a hint of violet by day, and a blue-grey at night that goes with any colour.
+    return if (dark) tinted else oklch(.945f, minOf(c, .012f), hue).let { tinted.copy(background = it, surface = it, inverseOnSurface = it) }
+}
+
 /**
  * Fixed-weight copies of the suite's fonts, one file per weight. Android doesn't reliably pick a weight
  * out of a single variable font file, which left bold text looking regular on a real phone.
@@ -187,9 +209,11 @@ private fun a(c: Color): Color = animateColorAsState(c, tween(420), label = "sch
 /** Whether the app is showing dark colours right now, for the cover. */
 val LocalDark = compositionLocalOf { false }
 
+/** [seed] is the colour from your cover, if you have one and let it colour the app. */
 @Composable
-fun PurrPetTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun PurrPetTheme(dark: Boolean, seed: Int? = null, content: @Composable () -> Unit) {
+    val colours = remember(dark, seed) { purrColorScheme(dark).let { if (seed == null) it else it.tintedBy(seed, dark) } }
     CompositionLocalProvider(LocalDark provides dark) {
-        MaterialTheme(colorScheme = purrColorScheme(dark).animated(), typography = PurrTypography, shapes = PurrShapes, content = content)
+        MaterialTheme(colorScheme = colours.animated(), typography = PurrTypography, shapes = PurrShapes, content = content)
     }
 }

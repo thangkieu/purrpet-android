@@ -1,11 +1,15 @@
 package com.thangkieu.purrpet
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,12 +22,14 @@ import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.data.Backups
+import com.thangkieu.purrpet.data.Covers
 import com.thangkieu.purrpet.data.Store
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -53,7 +59,7 @@ class HomeTest {
         set(AppState(pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), gifts = mapOf(Gift.Bell to 1)))
         waitForText("Miu")
         compose.onNodeWithText("Shared shelf").assertExists()
-        compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         waitForText("Backup file")
         compose.onNodeWithText("Made with ❤️ by thangkieu in Singapore").assertExists()
         inst.runOnMainSync { activity.finish() }
@@ -106,6 +112,47 @@ class HomeTest {
         compose.onAllNodesWithText("Remove").onLast().performClick()
         compose.waitUntil(10_000) { pets().values.map { it.name } == listOf("Bo") }
         inst.runOnMainSync { activity.finish() }
+    }
+
+    /** Until one is on show, the drawn cover is there and opens the covers screen. */
+    @Test fun aCoverShowsOpensItsScreenAndComesBackFromABackup() {
+        val covers = Covers.of(ctx)
+        val photo = File(ctx.cacheDir, "test-photo.jpg")
+        val zip = File(ctx.cacheDir, "test-covers.zip")
+        set(AppState(pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis()))))
+        val activity = open()
+        try {
+            waitForText("Miu")
+            compose.onNodeWithTag("cover").performClick()
+            waitForText("Your covers")
+            Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 40, 40)) }
+                .let { b -> photo.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+            covers.controller.add(listOf(Uri.fromFile(photo)))
+            waitForText("Move or zoom")
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Cover photo").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            // The app takes its colour from it.
+            runBlocking { withTimeout(10_000) { covers.seed.first { it != null } } }
+            val cover = runBlocking { covers.state.first().covers.single() }
+
+            Backups.export(ctx, Uri.fromFile(zip))
+            assertEquals("Exported.", runBlocking { note() })
+            covers.controller.remove(cover.id)
+            runBlocking { withTimeout(10_000) { covers.state.first { it.covers.isEmpty() } } }
+            // Undo has gone after a few seconds, and the picture with it.
+            compose.waitUntil(20_000) { !covers.files.still(cover.id).exists() }
+            Backups.open(ctx, Uri.fromFile(zip))
+            runBlocking { withTimeout(30_000) { Backups.status.first { it.busy == null && it.waiting != null } } }
+            Backups.restore(ctx)
+            assertEquals(Backups.RESTORED, runBlocking { note() })
+            assertEquals(cover, runBlocking { covers.state.first().covers.single() })
+            assertTrue(covers.files.still(cover.id).length() > 0)
+        } finally {
+            runBlocking { covers.state.first().covers.forEach { covers.controller.remove(it.id) } }
+            inst.runOnMainSync { activity.finish() }
+            photo.delete()
+            zip.delete()
+        }
     }
 
     private fun pets() = runBlocking { Store.get(ctx) }.pets

@@ -20,8 +20,11 @@ data class Backup(
     val treatYear: Map<Gift, Int> = emptyMap(),
     /** When each gift on the shared shelf last changed, for sync. The pets have their own. */
     val shelf: Map<String, Mark> = emptyMap(),
+    /** The covers at the top of the app. Null in a backup from before there were any, which then leaves yours alone. */
+    val homeCovers: SavedCovers? = null,
 ) {
-    val isEmpty: Boolean get() = pets.isEmpty() && gifts.isEmpty()
+    val hasPets: Boolean get() = pets.isNotEmpty() || gifts.isNotEmpty()
+    val isEmpty: Boolean get() = !hasPets && homeCovers?.covers.isNullOrEmpty()
 
     /** Every gift in it, also those on the shared shelf. */
     val giftCount: Int get() = gifts.values.sum() + pets.values.sumOf { it.gifts.values.sum() }
@@ -37,6 +40,23 @@ data class Backup(
          */
         const val VERSION = 3
 
-        fun of(s: AppState, now: Long) = Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear, shelf = s.shelf)
+        fun of(s: AppState, now: Long, covers: SavedCovers? = null) =
+            Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear, shelf = s.shelf, homeCovers = covers)
     }
 }
+
+/** Your covers and how they look. Their pictures and videos are files beside this one, named by [SavedCover.id]. */
+@Serializable
+data class SavedCovers(
+    val covers: List<SavedCover> = emptyList(),
+    val showing: String? = null,
+    val change: String? = null,
+    val dim: Float = 0f,
+    val blur: Float = 0f,
+    val matchColours: Boolean = true,
+    val tap: String? = null,
+)
+
+/** One cover, with which part of it shows and how far it's zoomed in. */
+@Serializable
+data class SavedCover(val id: String, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f)

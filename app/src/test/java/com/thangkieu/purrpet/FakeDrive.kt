@@ -34,6 +34,8 @@ class FakeDrive {
     /** Uploads answer with this instead. */
     var failUploads: Int? = null
     private var count = 0
+    /** Uploads that were announced and whose file is still to come, by session. */
+    private val coming = mutableMapOf<String, JsonObject>()
 
     fun open(url: URL): HttpURLConnection = Request(url)
 
@@ -72,6 +74,7 @@ class FakeDrive {
         private var type: String? = null
         private var token = ""
         private var patch = false
+        private var address: String? = null
         private val answer: Pair<Int, ByteArray> by lazy { answer() }
 
         // Java hides the Authorization header from subclasses, so catch it here.
@@ -90,9 +93,16 @@ class FakeDrive {
             val id = url.path.substringAfterLast('/')
             val body = sent.toByteArray()
             if ("/upload/" in u) failUploads?.let { return it to ByteArray(0) }
+            if (requestMethod == "PUT") return 200 to keep(coming.remove(u.substringAfter("session="))!!, body)
             if (requestMethod != "POST" && id != "files" && "about" != id && id !in files) return 404 to ByteArray(0)
             return 200 to when {
                 requestMethod == "DELETE" -> { files.remove(id); ByteArray(0) }
+                "uploadType=resumable" in u -> {
+                    val session = "${++count}"
+                    coming[session] = Json.parseToJsonElement(body.decodeToString()).jsonObject
+                    address = "https://www.googleapis.com/upload/drive/v3/files?session=$session"
+                    ByteArray(0)
+                }
                 "uploadType=multipart" in u -> multipart(body, type!!.substringAfter("boundary="))
                 "uploadType=media" in u -> { check(patch); files.getValue(id).body = body; "{}".encodeToByteArray() }
                 "alt=media" in u -> files.getValue(id).body
@@ -112,6 +122,7 @@ class FakeDrive {
         override fun getOutputStream() = sent
         override fun getResponseCode(): Int = answer.first
         override fun getInputStream() = ByteArrayInputStream(answer.second)
+        override fun getHeaderField(name: String?) = if (name == "Location") address else null
         override fun connect() {}
         override fun disconnect() {}
         override fun usingProxy() = false

@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -14,7 +13,7 @@ val releaseTag = System.getenv("GITHUB_REF_NAME")
 
 android {
     namespace = "com.thangkieu.purrpet"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.thangkieu.purrpet"
@@ -30,7 +29,9 @@ android {
     // Purr Pet key afterwards (scripts/sign-apk.sh), so the key never reaches the build.
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Leaves out what no one uses, mostly the covers library's many icons. Names stay readable in crash reports.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -101,6 +102,9 @@ kotlin {
 }
 
 dependencies {
+    // The cover photos and videos, shared with the other Purr apps.
+    implementation(project(":covers"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

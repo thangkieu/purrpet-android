@@ -7,15 +7,19 @@ import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.PetMove
+import com.thangkieu.purrpet.core.SavedCover
+import com.thangkieu.purrpet.core.SavedCovers
 import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.markedSince
 import com.thangkieu.purrpet.core.prepared
 import com.thangkieu.purrpet.core.syncState
 import com.thangkieu.purrpet.data.Access
 import com.thangkieu.purrpet.data.BackupProblem
+import com.thangkieu.purrpet.data.CoverKeeper
 import com.thangkieu.purrpet.data.DriveApi
 import com.thangkieu.purrpet.data.DriveAuth
 import com.thangkieu.purrpet.data.DriveEngine
+import com.thangkieu.purrpet.data.DriveFile
 import com.thangkieu.purrpet.data.DriveState
 import com.thangkieu.purrpet.data.GoBack
 import com.thangkieu.purrpet.data.Kept
@@ -29,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.time.ZoneId
 
 /** Backup, restore and sync from start to end, with a few pretend phones sharing one stand-in for Google Drive. */
@@ -43,13 +48,28 @@ class DriveTest {
         override suspend fun update(change: (T) -> T) = change(value).also { value = it }
     }
 
+    private class CoverFolder(val folder: File) : CoverKeeper {
+        var now = SavedCovers()
+        fun add(id: String, picture: String, video: String? = null) {
+            File(folder, "$id.jpg").writeText(picture)
+            video?.let { File(folder, "$id.cover.mp4").writeText(it) }
+            now = now.copy(covers = now.covers + SavedCover(id, zoom = 2f), showing = id)
+        }
+        override suspend fun saved() = now
+        override fun filesOf(id: String) = CoverKeeper.namesOf(id).map { File(folder, it) }.filter { it.exists() }
+        override fun bringIn(id: String, from: File) = CoverKeeper.namesOf(id).map { File(from, it) }.filter { it.exists() }.forEach { it.copyTo(File(folder, it.name), true) }
+        override suspend fun show(covers: SavedCovers) { now = covers }
+    }
+
     private inner class Phone(val name: String = "Phone") : Access {
         val app = InMemory(AppState())
         val own = InMemory(DriveState())
         var token = "good"
         var answer: DriveAuth? = null
         val copies = GoBack(temp.newFolder())
-        val engine = DriveEngine(app, own, this, copies, { name }, { now }) { DriveApi(it, drive::open) }
+        val covers = CoverFolder(temp.newFolder())
+        val scratch = temp.newFolder()
+        val engine = DriveEngine(app, own, this, copies, covers, scratch, { name }, { now }) { DriveApi(it, drive::open) }
 
         override suspend fun authorize(email: String?, pick: Boolean) = answer ?: DriveAuth.Token(token)
         override suspend fun forget(token: String) { this.token = "good" }
@@ -169,6 +189,59 @@ class DriveTest {
         assertEquals(6, backup.giftCount)
         b.engine.restore(backup)
         assertEquals(a.app.value, b.app.value)
+    }
+
+    @Test fun coversComeAlongInABackupAndGoBackWithTheRest() = runBlocking {
+        val a = Phone()
+        a.add("Mimi")
+        // More than Drive takes in one go, and than fits in one read.
+        val film = "film".repeat(1_500_000)
+        a.covers.add("cover_1", "photo")
+        a.covers.add("cover_2", "still", film)
+        a.covers.now = a.covers.now.copy(dim = .3f, matchColours = false)
+        assertNull(a.backUp())
+
+        val b = Phone()
+        b.add("Bo", Species.Dog)
+        b.covers.add("cover_9", "mine")
+        val media = temp.newFolder()
+        val backup = b.engine.read("good", b.backups().single(), media)
+        // Nothing has changed until you say yes.
+        assertEquals(listOf("cover_9"), b.covers.now.covers.map { it.id })
+        b.engine.restore(backup, media)
+        assertEquals(a.covers.now, b.covers.now)
+        assertEquals(film, File(b.covers.folder, "cover_2.cover.mp4").readText())
+        assertEquals("photo", File(b.covers.folder, "cover_1.jpg").readText())
+        assertEquals(setOf("cover_9"), b.copies.covers())
+        b.goBack()
+        assertEquals(listOf("cover_9"), b.covers.now.covers.map { it.id })
+        assertEquals(listOf("Bo"), b.names())
+        assertEquals(emptyList<File>(), (a.scratch.listFiles()!! + b.scratch.listFiles()!!).toList())
+    }
+
+    @Test fun aBackupFromBeforeCoversLeavesYoursAlone() = runBlocking {
+        val a = Phone()
+        a.covers.add("cover_1", "photo")
+        a.engine.restore(javaClass.getResourceAsStream("/purr-widgets-backup.zip")!!.use { ZipBackup.read(it) })
+        assertEquals(listOf("cover_1"), a.covers.now.covers.map { it.id })
+    }
+
+    @Test fun aFailedDownloadOrACoverThatWontFitChangesNothing() = runBlocking {
+        val a = Phone()
+        a.add("Mimi")
+        a.covers.add("cover_1", "photo")
+        a.backUp()
+        val media = temp.newFolder()
+        val backup = a.engine.read("good", a.backups().single(), media)
+        a.rename("Mimi", "Miu")
+        a.covers.folder.deleteRecursively()
+        a.covers.folder.writeText("in the way")
+        assertTrue(runCatching { a.engine.restore(backup, media) }.isFailure)
+        assertEquals(listOf("Miu"), a.names())
+        assertNull(a.copies.newest())
+        drive.offline = true
+        assertTrue(runCatching { a.engine.read("good", DriveFile("file2", "x", 0, null, null, null, true), media) }.isFailure)
+        assertEquals(emptyList<File>(), a.scratch.listFiles()!!.toList())
     }
 
     @Test fun restoringWithSyncOnChangesTheOtherPhonesToo() = runBlocking {

@@ -56,7 +56,7 @@ internal fun DriveSettings(drive: DriveState, status: BackupStatus) {
 
     if (!drive.connected) {
         Hint(
-            "Keeps your pets the same on every phone you connect to the same Google account, and saves a backup each week. " +
+            "Keeps your pets the same on every phone you connect to the same Google account, and saves a backup each week, with your covers. " +
                 "It all stays in a folder called ${DriveApi.FOLDER} in your own Drive. Purr Pet can only see the files it made there.",
         )
         Progress(status, BackupPlace.Drive)
@@ -68,7 +68,7 @@ internal fun DriveSettings(drive: DriveState, status: BackupStatus) {
     SwitchRow(
         "Sync your phones",
         if (!drive.sync) "Joins your pets here with those on your other phones."
-        else "What you do with a pet shows on your other phones too, also when you remove one. Theme and widgets stay separate.",
+        else "What you do with a pet shows on your other phones too, also when you remove one. Theme, covers and widgets stay separate.",
         drive.sync, free,
     ) { if (it) start(DriveStep.SyncOn) else Backups.syncOff(context) }
     if (drive.sync) {
@@ -136,7 +136,9 @@ internal fun RestoreDialog(waiting: Waiting, syncing: Boolean, onClose: () -> Un
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("From ${whenText(b.madeAt)}: ${plural(names.size, "pet")} and ${plural(b.giftCount, "gift")}.")
                 if (names.isNotEmpty()) Text(names.joinToString())
-                Text("It replaces the pets, their galleries and the theme in Purr Pet." + if (syncing) " Sync is on, so your other phones change too." else "")
+                val covers = b.homeCovers?.covers?.size ?: 0
+                if (covers > 0) Text("With ${plural(covers, "cover")} for the top of the app.")
+                Text("It replaces the pets, their galleries${if (b.homeCovers != null) ", your covers" else ""} and the theme in Purr Pet." + if (syncing) " Sync is on, so your other phones change too." else "")
                 if (waiting.copy == null) Text("What you have now is kept, so you can go back.")
             }
         },

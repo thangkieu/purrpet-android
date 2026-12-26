@@ -11,7 +11,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -42,9 +44,17 @@ class DriveApi(private val token: String, private val open: (URL) -> HttpURLConn
     }
 
     /** Saves one backup. Only once it's there, the oldest from this [device] go, so its last five stay. Returns how many it has. */
-    fun upload(name: String, zip: ByteArray, pets: Int, gifts: Int, device: String, deviceName: String): Int {
+    fun upload(name: String, zip: File, pets: Int, gifts: Int, device: String, deviceName: String): Int {
         val folder = folder()
-        create(folder, name, ZIP, zip, mapOf("kind" to "backup", "pets" to "$pets", "gifts" to "$gifts", "device" to device, "deviceName" to labelFor(deviceName)))
+        val about = about(folder, name, ZIP, mapOf("kind" to "backup", "pets" to "$pets", "gifts" to "$gifts", "device" to device, "deviceName" to labelFor(deviceName)))
+        // The usual way takes at most 5 MB, and covers go past that. So the first call says what's coming and gets an
+        // address for it, and the second sends the file there.
+        val start = about.toString().encodeToByteArray()
+        val coming = mapOf("X-Upload-Content-Type" to ZIP, "X-Upload-Content-Length" to "${zip.length()}")
+        val address = exchange("POST", "$UPLOAD?uploadType=resumable&fields=id", JSON, start.size.toLong(), coming, send = { it.write(start) }) {
+            it.getHeaderField("Location") ?: throw IOException("Drive gave no address for the file")
+        }
+        exchange("PUT", address, ZIP, zip.length(), wait = 120_000, send = { out -> zip.inputStream().use { it.copyTo(out) } }) {}
         // Another phone's may be the very copy you need, so those are left alone.
         val mine = backups(device, folder).filter { it.here }
         mine.drop(KEEP).forEach { runCatching { call("DELETE", "$API/files/${it.id}") } }
@@ -77,13 +87,19 @@ class DriveApi(private val token: String, private val open: (URL) -> HttpURLConn
 
     fun read(id: String): ByteArray = call("GET", "$API/files/$id?alt=media")
 
+    fun download(id: String, to: File) = exchange("GET", "$API/files/$id?alt=media") { c ->
+        c.inputStream.use { from -> to.outputStream().use { from.copyTo(it) } }
+    }
+
+    private fun about(folder: String, name: String, type: String, labels: Map<String, String>) = buildJsonObject {
+        put("name", name)
+        put("mimeType", type)
+        put("parents", buildJsonArray { add(folder) })
+        put("appProperties", buildJsonObject { put("app", "purrpet"); labels.forEach { (k, v) -> put(k, v) } })
+    }
+
     private fun create(folder: String, name: String, type: String, content: ByteArray, labels: Map<String, String>) {
-        val about = buildJsonObject {
-            put("name", name)
-            put("mimeType", type)
-            put("parents", buildJsonArray { add(folder) })
-            put("appProperties", buildJsonObject { put("app", "purrpet"); labels.forEach { (k, v) -> put(k, v) } })
-        }
+        val about = about(folder, name, type, labels)
         val edge = "purrpet-${UUID.randomUUID()}"
         val body = ByteArrayOutputStream().apply {
             write("--$edge\r\nContent-Type: $JSON\r\n\r\n$about\r\n--$edge\r\nContent-Type: $type\r\n\r\n".encodeToByteArray())
@@ -112,23 +128,39 @@ class DriveApi(private val token: String, private val open: (URL) -> HttpURLConn
     private fun ask(method: String, url: String, body: ByteArray? = null, type: String? = null): JsonObject =
         Json.parseToJsonElement(call(method, url, body, type).decodeToString()).jsonObject
 
-    private fun call(method: String, url: String, body: ByteArray? = null, type: String? = null, patch: Boolean = false): ByteArray {
+    private fun call(method: String, url: String, body: ByteArray? = null, type: String? = null, patch: Boolean = false): ByteArray = exchange(
+        method, url, type, body?.size?.toLong() ?: 0,
+        if (patch) mapOf("X-HTTP-Method-Override" to "PATCH") else emptyMap(),
+        send = body?.let { b -> { it.write(b) } },
+    ) { c -> c.inputStream.use { it.readBytes() } }
+
+    /** One request. [send] writes its [length] bytes, and [read] gets the answer once Drive has said yes. */
+    private fun <T> exchange(
+        method: String,
+        url: String,
+        type: String? = null,
+        length: Long = 0,
+        headers: Map<String, String> = emptyMap(),
+        wait: Int = 30_000,
+        send: ((OutputStream) -> Unit)? = null,
+        read: (HttpURLConnection) -> T,
+    ): T {
         val c = open(URL(url))
         try {
             c.requestMethod = method
             c.connectTimeout = 15_000
-            c.readTimeout = 30_000
+            c.readTimeout = wait
             c.setRequestProperty("Authorization", "Bearer $token")
-            if (patch) c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
-            if (body != null) {
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (send != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", type)
-                c.setFixedLengthStreamingMode(body.size)
-                c.outputStream.use { it.write(body) }
+                c.setFixedLengthStreamingMode(length)
+                c.outputStream.use(send)
             }
             val code = c.responseCode
             if (code !in 200..299) throw DriveError(code)
-            return c.inputStream.use { it.readBytes() }
+            return read(c)
         } finally {
             c.disconnect()
         }

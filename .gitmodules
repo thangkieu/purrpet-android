@@ -1,0 +1,3 @@
+[submodule "libs/purr-journal"]
+	path = libs/purr-journal
+	url = https://github.com/thangkieu/purr-journal.git

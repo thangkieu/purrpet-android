@@ -50,12 +50,12 @@ import kotlinx.coroutines.launch
 /** Settings, on the page's ground so each section's card stands out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(mode: ThemeMode, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.background) { SettingsContent(mode) }
+fun SettingsSheet(mode: ThemeMode, onCovers: () -> Unit, onClose: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.background) { SettingsContent(mode, onCovers) }
 }
 
 @Composable
-internal fun SettingsContent(mode: ThemeMode) {
+internal fun SettingsContent(mode: ThemeMode, onCovers: () -> Unit) {
     val context = LocalContext.current
     val status by Backups.status.collectAsState()
     val drive by remember { DriveStore.data(context) }.collectAsState(initial = DriveState())
@@ -66,13 +66,14 @@ internal fun SettingsContent(mode: ThemeMode) {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
         ThemeSection(mode)
+        Section("Cover") { ActionRow("Your covers", "Photos and videos for the top of the app, and how they look.", true, onCovers) }
         Section("Google Drive") { DriveSettings(drive, status) }
         Section("Backup file") { BackupFileSettings(status) }
         Section("About") {
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             }
-            Hint("Purr Pet $version. Your pets stay on this phone unless you connect Google Drive. Purr Pet uses the internet only for that.")
+            Hint("Purr Pet $version. Your pets and covers stay on this phone unless you connect Google Drive. Purr Pet uses the internet only for that.")
         }
         Credit(Modifier.fillMaxWidth().padding(top = 8.dp))
     }
@@ -112,7 +113,7 @@ private fun BackupFileSettings(status: BackupStatus) {
         uri?.let { Backups.export(context, it) }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { Backups.open(context, it) } }
-    Hint("Your pets with their galleries, and the theme, in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
+    Hint("Your pets with their galleries, your covers and the theme, in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
     Progress(status, BackupPlace.File)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // A phone without a file picker has nothing to open.
@@ -123,7 +124,7 @@ private fun BackupFileSettings(status: BackupStatus) {
         }) { Text("Import") }
     }
     val canGoBack = remember(status) { Backups.hasGoBack(context) }
-    if (canGoBack) ActionRow("Go back to before the restore", "Brings back the pets you had before your last import or restore.", free) { Backups.openGoBack(context) }
+    if (canGoBack) ActionRow("Go back to before the restore", "Brings back the pets and covers you had before your last import or restore.", free) { Backups.openGoBack(context) }
 }
 
 /** The sign-off: "Made with ❤️ by thangkieu in Singapore" and the copyright line. */

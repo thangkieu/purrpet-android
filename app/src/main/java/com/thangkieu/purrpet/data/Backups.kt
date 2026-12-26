@@ -23,8 +23,8 @@ import java.io.IOException
 /** Which part of Settings a note belongs to. */
 enum class BackupPlace { Drive, File }
 
-/** A backup that was read, waiting for your yes. [copy] is set when it's the copy from before a restore. */
-data class Waiting(val backup: Backup, val copy: File? = null)
+/** A backup that was read, waiting for your yes. [copy] is set when it's the copy from before a restore. [media] has the files of its covers. */
+data class Waiting(val backup: Backup, val copy: File? = null, val media: File? = null)
 
 /** What the backup parts of Settings show. */
 data class BackupStatus(
@@ -55,11 +55,11 @@ object Backups {
     private var after: DriveStep? = null
     private var token: String? = null
 
-    private fun goBack(context: Context) = GoBack(File(context.filesDir, "go-back"))
+    internal fun goBack(context: Context) = GoBack(File(context.filesDir, "go-back"))
 
     fun engine(context: Context): DriveEngine = made ?: synchronized(this) {
         val app = context.applicationContext
-        made ?: DriveEngine(Store.raw(app), DriveStore.kept(app), DriveAccess(app), goBack(app), deviceName = {
+        made ?: DriveEngine(Store.raw(app), DriveStore.kept(app), DriveAccess(app), goBack(app), Covers.keeper(app), File(app.cacheDir, "drive"), deviceName = {
             Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifBlank { null } ?: Build.MODEL
         }).also { made = it }
     }
@@ -78,7 +78,7 @@ object Backups {
         val app = context.applicationContext
         try {
             val out = app.contentResolver.openOutputStream(to, "wt") ?: throw IOException("No file")
-            out.use { ZipBackup.write(Store.get(app), System.currentTimeMillis(), it) }
+            out.use { engine(app).write(Store.get(app), System.currentTimeMillis(), it) }
         } catch (e: Exception) {
             // Don't leave half a backup that looks like a whole one.
             runCatching { DocumentsContract.deleteDocument(app.contentResolver, to) }
@@ -90,9 +90,13 @@ object Backups {
     /** Reads a backup file, then waits for [restore]. */
     fun open(context: Context, from: Uri) = run(BackupPlace.File, "Reading…", "The backup file couldn't be read. It may be damaged.") {
         val input = context.applicationContext.contentResolver.openInputStream(from) ?: throw IOException("No file")
-        val backup = input.use { ZipBackup.read(it) }
-        now.update { it.copy(waiting = Waiting(backup)) }
+        val media = emptyFolder(context)
+        val backup = input.use { ZipBackup.read(it, media) }
+        now.update { it.copy(waiting = Waiting(backup, media = media)) }
     }
+
+    /** Where a backup's covers wait for your yes. Only one backup waits at a time. */
+    private fun emptyFolder(context: Context) = File(context.applicationContext.cacheDir, "restore").apply { deleteRecursively() }
 
     // Restoring, from wherever the backup came.
 
@@ -106,15 +110,19 @@ object Backups {
         now.update { it.copy(waiting = Waiting(backup, file)) }
     }
 
-    fun cancel() = now.update { it.copy(waiting = null, backups = null) }
+    fun cancel() {
+        now.value.waiting?.media?.deleteRecursively()
+        now.update { it.copy(waiting = null, backups = null) }
+    }
 
     /** Yes to the backup that's waiting. */
     fun restore(context: Context) {
         val waiting = now.value.waiting ?: return
         run(now.value.place, "Restoring…", "The backup couldn't be restored. Your pets are as they were.") {
             val engine = engine(context)
-            redrawing(context) { if (waiting.copy != null) engine.goBack(waiting.copy) else engine.restore(waiting.backup) }
+            redrawing(context) { if (waiting.copy != null) engine.goBack(waiting.copy) else engine.restore(waiting.backup, waiting.media) }
             if (DriveStore.get(context).sync) DriveWorker.soon(context)
+            waiting.media?.deleteRecursively()
             note(RESTORED)
         }
     }
@@ -173,8 +181,9 @@ object Backups {
 
     /** Downloads the backup you picked, then waits for [restore]. */
     fun pick(context: Context, file: DriveFile) = run(BackupPlace.Drive, "Downloading…", "That backup couldn't be read. Try another one.") {
-        val backup = engine(context).read(token ?: throw BackupProblem(DRIVE_FAILED), file)
-        now.update { it.copy(waiting = Waiting(backup)) }
+        val media = emptyFolder(context)
+        val backup = engine(context).read(token ?: throw BackupProblem(DRIVE_FAILED), file, media)
+        now.update { it.copy(waiting = Waiting(backup, media = media)) }
     }
 
     fun syncOff(context: Context) = run(BackupPlace.Drive, "Turning off sync…", DRIVE_FAILED) { engine(context).syncOff() }

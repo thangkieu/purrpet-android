@@ -12,6 +12,9 @@ class GoBack(private val folder: File) {
     private fun all(): List<Pair<Long, File>> = folder.listFiles().orEmpty()
         .mapNotNull { f -> NAME.matchEntire(f.name)?.let { it.groupValues[1].toLong() to f } }.sortedBy { it.first }
 
+    /** The covers that one of the copies needs, so their files stay. */
+    fun covers(): Set<String> = all().mapNotNull { read(it.second)?.homeCovers }.flatMap { it.covers }.map { it.id }.toSet()
+
     fun newest(): File? = all().lastOrNull()?.second
 
     fun read(file: File): Backup? = runCatching { ZipBackup.parse(file.readText()) }.getOrNull()

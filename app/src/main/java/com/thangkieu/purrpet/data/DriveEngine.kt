@@ -14,9 +14,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.security.MessageDigest
 
 /** What this phone remembers about Drive. */
@@ -68,6 +67,9 @@ class DriveEngine(
     private val own: Kept<DriveState>,
     private val access: Access,
     private val goBack: GoBack,
+    private val covers: CoverKeeper,
+    /** For a backup on its way to or from Drive. */
+    private val temp: File,
     private val deviceName: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val api: (String) -> DriveApi = { DriveApi(it) },
@@ -97,7 +99,7 @@ class DriveEngine(
      * read again: while sync was off you may have restored an old backup that lacks what this phone read before.
      */
     suspend fun syncOn(token: String): String? {
-        if (!isEmpty()) backUp(token)?.let { return it }
+        if (hasPets()) backUp(token)?.let { return it }
         oneSyncAtATime.withLock { own.update { it.copy(sync = true, seen = emptyMap()) } }
         return sync(token)
     }
@@ -144,17 +146,25 @@ class DriveEngine(
     suspend fun backUp(token: String): String? = withDrive(token) { drive ->
         val state = pets.update { it.prepared(clock()) }
         val now = clock()
-        val zip = ByteArrayOutputStream().also { ZipBackup.write(state, now, it) }.toByteArray()
         val gifts = Backup.of(state, now).giftCount
-        val copies = drive.upload(ZipBackup.fileName(now), zip, state.pets.size, gifts, me().device, deviceName())
+        val copies = withFile { zip ->
+            zip.outputStream().use { write(state, now, it) }
+            drive.upload(ZipBackup.fileName(now), zip, state.pets.size, gifts, me().device, deviceName())
+        }
         own.update { it.copy(backedUpAt = now, copies = copies, fails = 0) }
         null
+    }
+
+    /** Writes a whole backup, with the covers. */
+    suspend fun write(state: AppState, now: Long, to: OutputStream) {
+        val saved = covers.saved()
+        ZipBackup.write(state, now, to, saved, saved.covers.flatMap { covers.filesOf(it.id) })
     }
 
     /** Saves the weekly backup if a week has passed. It never shows Google's screen, and never saves an app without pets. */
     suspend fun weeklyIfDue() {
         val s = own.get()
-        if (!s.connected || !s.weekly || clock() - s.backedUpAt < WEEK_MS || isEmpty()) return
+        if (!s.connected || !s.weekly || clock() - s.backedUpAt < WEEK_MS || !hasPets()) return
         val token = (authorize(pick = false) as? DriveAuth.Token)?.token
         if (token == null || backUp(token) != null) own.update { it.copy(fails = it.fails + 1) }
     }
@@ -166,11 +176,27 @@ class DriveEngine(
     /** The backups in your Drive, newest first. A problem is thrown as a [BackupProblem], here and in [read]. */
     suspend fun backups(token: String): List<DriveFile> = get(token) { it.backups(me().device) }
 
-    suspend fun read(token: String, file: DriveFile): Backup = ZipBackup.read(ByteArrayInputStream(get(token) { it.read(file.id) }))
+    /** Reads a backup. The files of its covers go in the folder [media]. */
+    suspend fun read(token: String, file: DriveFile, media: File? = null): Backup = withFile { zip ->
+        get(token) { it.download(file.id, zip) }
+        withContext(Dispatchers.IO) { zip.inputStream().use { ZipBackup.read(it, media) } }
+    }
 
-    /** Puts a backup in place of everything, and keeps what was there to go back to. */
-    suspend fun restore(backup: Backup) = withContext(Dispatchers.IO) {
-        goBack.add(Backup.of(pets.get(), clock()))
+    private suspend fun <T> withFile(work: suspend (File) -> T): T {
+        temp.mkdirs()
+        val file = File.createTempFile("backup", ".zip", temp)
+        try {
+            return work(file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** Puts a backup in place of everything, with the covers' files from [media], and keeps what was there to go back to. */
+    suspend fun restore(backup: Backup, media: File? = null) = withContext(Dispatchers.IO) {
+        // First what can go wrong, such as a full phone, while everything is still as it was.
+        if (media != null) backup.homeCovers?.covers?.forEach { covers.bringIn(it.id, media) }
+        goBack.add(Backup.of(pets.get(), clock(), covers.saved()))
         put(backup)
     }
 
@@ -187,9 +213,10 @@ class DriveEngine(
             val syncing = own.get().sync
             pets.update { it.restored(backup, clock(), syncing) }
         }
+        backup.homeCovers?.let { covers.show(it) }
     }
 
-    private suspend fun isEmpty() = Backup.of(pets.get(), 0).isEmpty
+    private suspend fun hasPets() = Backup.of(pets.get(), 0).hasPets
 
     private suspend fun me(): DriveState = own.update { if (it.device.isEmpty()) it.copy(device = SyncIds.new()) else it }
 

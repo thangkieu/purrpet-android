@@ -9,6 +9,7 @@ A small pet that lives on your Android home screen: a cat, a dog, a marimo (a li
 - **Gifts:** after a good day a gift waits beside the pet. Tap it, or the bubble over it, to put it in the pet's gallery.
 - **A gallery for each pet:** its gifts, the ages it has grown to and the moves you've seen. Tap the pet in the app, or its name on the widget.
 - **Festive rooms:** the room is decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali. A switch in the widget's settings turns that off.
+- **Your own cover:** the top of the app shows up to 12 photos and videos of yours, and takes its colours from them. Tap it for the next one, or hold it for all of them. Without any it shows the Purr suite's painted cat.
 - **Every size from 2×2 to 4×4** has its own layout. Hold the widget and choose its settings to pick the pet, its name, and a light, dark, frosted or see-through look.
 
 The app itself is where you add, rename, start over with or remove a pet and see its gallery. It has the theme, Google Drive and the backup file in Settings. It asks for no permissions, and uses the internet only for Google Drive once you connect it. Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore, with the Purr suite's fonts, Nunito and Be Vietnam Pro.
@@ -32,9 +33,9 @@ Importing replaces the pets already in Purr Pet, after showing you what's in the
 
 Off until you tap **Connect Google Drive** in Settings and pick an account. Then:
 
-- **Sync** keeps your pets the same on every phone connected to that account. It runs a few seconds after a tap on the widget, about every half hour, and each minute while the app is open. The theme and the widgets stay separate on each phone.
-- **Backups** are saved each week, or when you tap Back up now. The last five from each phone stay. An app without pets is never backed up by itself.
-- **Restore** shows the date, the pets and the number of gifts, and asks first. What you had is kept, up to five times over, so you can go back.
+- **Sync** keeps your pets the same on every phone connected to that account. It runs a few seconds after a tap on the widget, about every half hour, and each minute while the app is open. The theme, the covers and the widgets stay separate on each phone.
+- **Backups** are saved each week, or when you tap Back up now. The last five from each phone stay. Your covers are in them, so a backup can be large if you have videos. An app without pets is never backed up by itself.
+- **Restore** shows the date, the pets and the number of gifts and covers, and asks first. What you had is kept, up to five times over, so you can go back.
 
 Purr Pet asks Google only for `drive.file`, so it sees the folder "Purr Pet backups" that it made and nothing else in your Drive. The files go straight from your phone to your Drive. There is no Purr Pet server.
 
@@ -87,10 +88,13 @@ The key is not in the repo. The workflow reads it from two repository secrets, `
 ## Build it yourself
 
 ```
-./gradlew testDebugUnitTest assembleDebug
+git clone --recurse-submodules https://github.com/thangkieu/purrpet-android.git
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Needs JDK 17 or newer and the Android SDK (API 35). A build made this way is signed with your own computer's debug key, so it can't install over a downloaded Purr Pet.
+The covers come from the library the Purr apps share, in the [Purr Journal](https://github.com/thangkieu/purr-journal) repository. It's here as the submodule `libs/purr-journal`, which stays at one version until you update it. In a clone without it, run `git submodule update --init`. The release build leaves out unused library code (`app/proguard-rules.pro`).
+
+Needs JDK 17 or newer and the Android SDK (API 37). A build made this way is signed with your own computer's debug key, so it can't install over a downloaded Purr Pet.
 
 ## Copyright
 

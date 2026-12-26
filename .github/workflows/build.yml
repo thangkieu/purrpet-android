@@ -25,13 +25,16 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
+        with:
+          # The covers library.
+          submodules: true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and build
-        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+        run: ./gradlew --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
       - name: Sign
         env:
           KEYSTORE_BASE64: ${{ secrets.PURRPET_KEYSTORE_BASE64 }}
@@ -77,6 +80,11 @@ jobs:
         with:
           name: purrpet-signed
           path: signed
+      - name: Upload release APK for the emulator
+        uses: actions/upload-artifact@v4
+        with:
+          name: purrpet-release-check
+          path: app/build/outputs/apk/release/app-release.apk
       - name: Upload on-device test APK
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +102,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: purrpet-test-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: purrpet-release-check
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -141,6 +152,16 @@ jobs:
             if grep -q "ANR in com.thangkieu.purrpet" live.txt || grep -q "NOT RESPONDING: com.thangkieu.purrpet" monkey.txt; then echo "Purr Pet stopped responding"; exit 1; fi
             if grep -q "FATAL EXCEPTION" logcat.txt || grep -q "CRASH:" monkey.txt; then grep -A 30 "FATAL EXCEPTION" logcat.txt | head -60; grep -A 20 "CRASH:" monkey.txt | head -40; exit 1; fi
             if ! grep -q "^OK (" widget-test.txt; then echo "An on-device test failed"; exit 1; fi
+            # The release build leaves out unused code, so check that nothing it needs went too.
+            adb logcat -c
+            adb install -r app-release.apk
+            adb shell am start -W -n com.thangkieu.purrpet/.MainActivity
+            sleep 5
+            adb shell monkey -p com.thangkieu.purrpet --pct-syskeys 0 --throttle 150 -s 7 -v 200 > monkey-release.txt 2>&1 || true
+            tail -5 monkey-release.txt
+            adb logcat -d > logcat-release.txt
+            if ! grep -q "Events injected: 200" monkey-release.txt; then echo "The release build did not finish all 200 taps"; tail -40 logcat-release.txt; exit 1; fi
+            if grep -q "FATAL EXCEPTION" logcat-release.txt; then grep -A 30 "FATAL EXCEPTION" logcat-release.txt | head -60; exit 1; fi
             echo "No crashes"
       - name: Upload smoke results
         if: always()
@@ -151,6 +172,8 @@ jobs:
             logcat.txt
             live.txt
             monkey.txt
+            logcat-release.txt
+            monkey-release.txt
             screen.png
             widget-test.txt
             widget-test-log.txt

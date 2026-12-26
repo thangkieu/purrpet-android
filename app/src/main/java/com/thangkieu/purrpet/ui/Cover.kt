@@ -9,29 +9,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.thangkieu.purrpet.R
 
-/** About a fifth of the screen, as in the other Purr apps. */
-@Composable
-private fun coverHeight() = (LocalConfiguration.current.screenHeightDp * .18f).dp.coerceIn(84.dp, 200.dp)
-
-/** The Purr suite's painted cover: a pastel sky, a sun, two hills and the cat peeking over them. */
+/** The Purr suite's painted cover: a pastel sky, a sun, two hills and the cat peeking over them. It fills its space. */
 @Composable
 fun PurrCover(modifier: Modifier = Modifier) {
     val dark = LocalDark.current
@@ -46,7 +37,7 @@ fun PurrCover(modifier: Modifier = Modifier) {
         }),
         label = "blink",
     )
-    Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large)) {
+    Box(modifier.clipToBounds()) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -58,7 +49,7 @@ fun PurrCover(modifier: Modifier = Modifier) {
         Image(
             painterResource(R.drawable.ic_cat_calm_peek),
             contentDescription = null,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(.71f).graphicsLayer {
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(.6f).graphicsLayer {
                 scaleY = blink
                 transformOrigin = TransformOrigin(0.5f, 1f)
             },

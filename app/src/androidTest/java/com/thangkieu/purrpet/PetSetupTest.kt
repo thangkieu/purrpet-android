@@ -31,7 +31,8 @@ class PetSetupTest {
         runBlocking { Store.update(ctx) { before } }
     }
 
-    private fun pets() = runBlocking { Store.get(ctx) }.pets
+    /** Your pets without the marks that sync adds. */
+    private fun pets() = runBlocking { Store.get(ctx) }.pets.mapValues { it.value.copy(uid = "", marks = emptyMap()) }
 
     private fun open() = inst.startActivitySync(
         Intent(ctx, PetSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 987654),

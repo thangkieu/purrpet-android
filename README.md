@@ -60,6 +60,10 @@ Push a tag with the version number to a commit on main, or publish a release wit
 
 The key is not in the repo. The workflow reads it from two repository secrets, `PURRPET_KEYSTORE_BASE64` (a PKCS12 keystore as base64) and `PURRPET_KEYSTORE_PASSWORD`. It is the same key as Purr Widgets, named `purrlook` in the keystore. `SIGNER_SHA256` in `build.yml` pins its certificate, and builds of main and tags stop before publishing if the key is missing or different. Keep a private backup: without the key, neither app can be updated in place.
 
+## The website
+
+The homepage, privacy policy and terms are in `website`. See its [README](website/README.md) for how it goes online. If the app starts handling data differently, change `website/public/privacy.html` first.
+
 ## Build it yourself
 
 ```

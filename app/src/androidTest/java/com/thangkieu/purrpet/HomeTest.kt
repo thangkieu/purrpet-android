@@ -17,7 +17,7 @@ import com.thangkieu.purrpet.core.Gift
 import com.thangkieu.purrpet.core.Pet
 import com.thangkieu.purrpet.core.PetId
 import com.thangkieu.purrpet.core.Species
-import com.thangkieu.purrpet.data.FileBackup
+import com.thangkieu.purrpet.data.Backups
 import com.thangkieu.purrpet.data.Store
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -110,19 +110,22 @@ class HomeTest {
 
     private fun pets() = runBlocking { Store.get(ctx) }.pets
 
-    private suspend fun note() = withTimeout(30_000) { FileBackup.status.first { it.busy == null && it.note != null }.note }
+    private suspend fun note() = withTimeout(30_000) { Backups.status.first { it.busy == null && it.note != null }.note }
 
     @Test fun exportThenImportBringsThePetBack() = runBlocking {
         val zip = File(ctx.cacheDir, "test-backup.zip")
         try {
             val cat = Pet(Species.Cat, "Miu", savedAt = 5, careDays = 6)
             set(AppState(pets = mapOf(Species.Cat.first to cat)))
-            FileBackup.export(ctx, Uri.fromFile(zip))
+            Backups.export(ctx, Uri.fromFile(zip))
             assertEquals("Exported.", note())
             set(AppState(pets = mapOf(Species.Dog.first to Pet(Species.Dog, "Bo"))))
-            FileBackup.import(ctx, Uri.fromFile(zip))
-            assertEquals(FileBackup.IMPORTED, note())
-            assertEquals(mapOf(Species.Cat.first to cat), Store.get(ctx).pets)
+            Backups.open(ctx, Uri.fromFile(zip))
+            withTimeout(30_000) { Backups.status.first { it.busy == null && it.waiting != null } }
+            Backups.restore(ctx)
+            assertEquals(Backups.RESTORED, note())
+            // Without the marks that sync adds.
+            assertEquals(mapOf(Species.Cat.first to cat), Store.get(ctx).pets.mapValues { it.value.copy(uid = "", marks = emptyMap()) })
         } finally {
             zip.delete()
         }

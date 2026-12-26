@@ -7,6 +7,10 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -16,16 +20,23 @@ class BackupProblem(message: String) : IOException(message)
 
 /** A backup as a zip file. Apart from Android so it can be tested. */
 object ZipBackup {
+    private const val BACKUP = "purrpet-backup-"
     private const val OWN = "purrpet-backup.json"
     /** The same thing inside a backup file from Purr Widgets, where the pets lived before they had their own app. */
     private const val PURR_WIDGETS = "purrlook-backup.json"
     private const val MAX = 10 * 1024 * 1024
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** "purrpet-backup-2026-12-26-0912.zip" */
+    fun fileName(at: Long): String =
+        BACKUP + LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")) + ".zip"
+
+    fun isBackup(name: String) = name.startsWith(BACKUP) && name.endsWith(".zip")
+
     fun write(state: AppState, now: Long, to: OutputStream) {
         ZipOutputStream(to.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(OWN))
-            zip.write(json.encodeToString(Backup.serializer(), Backup.of(state, now)).encodeToByteArray())
+            zip.write(text(Backup.of(state, now)).encodeToByteArray())
             zip.closeEntry()
         }
     }
@@ -38,14 +49,16 @@ object ZipBackup {
                 if (entry.name != OWN && entry.name != PURR_WIDGETS) continue
                 val backup = parse(text(zip), if (entry.name == OWN) "Purr Pet" else "Purr Widgets")
                 // Bringing in nothing would only wipe the pets you have now.
-                if (backup.pets.isEmpty() && backup.gifts.isEmpty()) throw BackupProblem("There are no pets in this backup file.")
+                if (backup.isEmpty) throw BackupProblem("There are no pets in this backup file.")
                 return backup
             }
         }
         throw BackupProblem("This isn't a backup file from Purr Pet or Purr Widgets.")
     }
 
-    private fun parse(text: String, app: String): Backup {
+    fun text(backup: Backup): String = json.encodeToString(Backup.serializer(), backup)
+
+    fun parse(text: String, app: String = "Purr Pet"): Backup {
         val backup = try {
             json.decodeFromString(Backup.serializer(), text)
         } catch (e: IllegalArgumentException) {

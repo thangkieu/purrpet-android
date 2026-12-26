@@ -160,10 +160,13 @@ class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 /** Changes your pets from one of the app's screens, and shows it on their widgets. It finishes even if the screen closes. */
 suspend fun changePets(context: Context, change: (AppState) -> AppState): AppState = withContext(NonCancellable) {
-    val state = Store.update(context, change)
+    Store.update(context, change).also { redrawPets(context) }
+}
+
+/** Shows the pets as they are now on every widget. */
+suspend fun redrawPets(context: Context) {
     PetClock.touch()
     runCatching { PetWidget().updateAll(context.applicationContext) }
-    state
 }
 
 /** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. A question stays up a little longer. */

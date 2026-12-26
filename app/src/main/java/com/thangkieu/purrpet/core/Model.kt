@@ -20,6 +20,10 @@ data class AppState(
     val widgetPet: Map<Int, PetId> = emptyMap(),
     /** How each widget looks, by widget id, set on the widget's setup screen. */
     val widgetStyle: Map<Int, WidgetStyle> = emptyMap(),
+    /** When each gift on the shared shelf last changed, for sync. */
+    val shelf: Map<String, Mark> = emptyMap(),
+    /** When each pet you removed was removed, by its shared id, so another phone doesn't bring it back. */
+    val gone: Map<String, Long> = emptyMap(),
 ) {
     fun styleFor(widgetId: Int): WidgetStyle = widgetStyle[widgetId] ?: WidgetStyle()
 
@@ -40,7 +44,7 @@ data class AppState(
     /** Takes in a new [species] called [name]. */
     fun withNew(species: Species, name: String, now: Long): AppState {
         val id = newId(species)
-        return copy(pets = pets + (id to Pet(species, nameFor(id, species, name), savedAt = now)))
+        return copy(pets = pets + (id to Pet(species, nameFor(id, species, name), savedAt = now, uid = SyncIds.new())))
     }
 
     /** Renames a pet you have. */

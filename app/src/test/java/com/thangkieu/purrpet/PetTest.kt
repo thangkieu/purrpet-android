@@ -276,7 +276,7 @@ class PetTest {
         val dog = Pet(Species.Dog, "Bo", careDays = 4)
         var st = AppState(pets = mapOf(Species.Dog.first to dog), gifts = mapOf(Gift.Bell to 1), widgetPet = mapOf(1 to Species.Dog.first, 2 to Species.Cat.first))
         st = st.withNew(Species.Cat, "  Miu ", noon)
-        assertEquals(Pet(Species.Cat, "Miu", savedAt = noon), st.pets[Species.Cat.first])
+        assertEquals(Pet(Species.Cat, "Miu", savedAt = noon), st.pets[Species.Cat.first]!!.copy(uid = ""))
         st = st.renamed(Species.Dog.first, "Rex")
         assertEquals(dog.copy(name = "Rex"), st.pets[Species.Dog.first])
         assertEquals("Fish", st.withNew(Species.Fish, " ", noon).pets[Species.Fish.first]!!.name)

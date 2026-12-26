@@ -16,10 +16,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.thangkieu.purrpet.core.AppState
+import com.thangkieu.purrpet.data.Backups
+import com.thangkieu.purrpet.data.DriveStore
+import com.thangkieu.purrpet.data.DriveWorker
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.ui.HomeScreen
 import com.thangkieu.purrpet.ui.PurrPetTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
@@ -30,6 +38,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Read once up front so the app doesn't open in the wrong colours for a moment.
         val first = runCatching { runBlocking { Store.get(this@MainActivity) } }.getOrDefault(AppState())
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!DriveStore.get(this@MainActivity).connected) return@repeatOnLifecycle
+                DriveWorker.keepGoing(this@MainActivity)
+                Backups.engine(this@MainActivity).weeklyIfDue()
+            }
+        }
+        lifecycleScope.launch {
+            // While you're looking, it keeps up with your other phones.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    Backups.sync(this@MainActivity)
+                    delay(60_000)
+                }
+            }
+        }
         setContent {
             val state by remember { Store.data(this) }.collectAsState(initial = first)
             val dark = state.themeMode.isDark(isSystemInDarkTheme())

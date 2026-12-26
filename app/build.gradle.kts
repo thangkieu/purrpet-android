@@ -119,6 +119,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
+    // Asks Google for access to your Drive, only once you connect it.
+    implementation(libs.play.services.auth)
+
     testImplementation(libs.junit)
 
     androidTestImplementation(libs.junit)

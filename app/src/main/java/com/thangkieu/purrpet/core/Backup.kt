@@ -18,7 +18,14 @@ data class Backup(
     val pets: Map<PetId, Pet> = emptyMap(),
     val gifts: Map<Gift, Int> = emptyMap(),
     val treatYear: Map<Gift, Int> = emptyMap(),
+    /** When each gift on the shared shelf last changed, for sync. The pets have their own. */
+    val shelf: Map<String, Mark> = emptyMap(),
 ) {
+    val isEmpty: Boolean get() = pets.isEmpty() && gifts.isEmpty()
+
+    /** Every gift in it, also those on the shared shelf. */
+    val giftCount: Int get() = gifts.values.sum() + pets.values.sumOf { it.gifts.values.sum() }
+
     /** Puts the backup's pets, shared shelf and theme in place of those in [now]. The widgets on this phone stay. */
     fun over(now: AppState): AppState = now.copy(themeMode = themeMode, pets = pets, gifts = gifts, treatYear = treatYear)
 
@@ -30,6 +37,6 @@ data class Backup(
          */
         const val VERSION = 3
 
-        fun of(s: AppState, now: Long) = Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear)
+        fun of(s: AppState, now: Long) = Backup(madeAt = now, themeMode = s.themeMode, pets = s.pets, gifts = s.gifts, treatYear = s.treatYear, shelf = s.shelf)
     }
 }

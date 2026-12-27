@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "purrpet-site",
+  "compatibility_date": "2026-12-16",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" },
+  // Deploying adds this address to the Worker, with its DNS record and certificate.
+  "routes": [{ "pattern": "purrpet.purrspective.uk", "custom_domain": true }]
+}

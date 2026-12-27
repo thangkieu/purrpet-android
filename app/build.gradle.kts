@@ -123,10 +123,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    // Asks Google for access to your Drive, only once you connect it.
-    implementation(libs.play.services.auth)
+    // Backup and sync through your own Google Drive, shared with the other Purr apps.
+    implementation(libs.purr.drive)
 
     testImplementation(libs.junit)
+    testImplementation(libs.purr.drive.testing)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

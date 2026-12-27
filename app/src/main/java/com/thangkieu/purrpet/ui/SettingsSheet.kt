@@ -40,8 +40,6 @@ import com.thangkieu.purrpet.core.ThemeMode
 import com.thangkieu.purrpet.data.BackupPlace
 import com.thangkieu.purrpet.data.BackupStatus
 import com.thangkieu.purrpet.data.Backups
-import com.thangkieu.purrpet.data.DriveState
-import com.thangkieu.purrpet.data.DriveStore
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.data.ZipBackup
 import com.thangkieu.purrpet.widgets.PetWidget
@@ -58,7 +56,7 @@ fun SettingsSheet(mode: ThemeMode, onCovers: () -> Unit, onClose: () -> Unit) {
 internal fun SettingsContent(mode: ThemeMode, onCovers: () -> Unit) {
     val context = LocalContext.current
     val status by Backups.status.collectAsState()
-    val drive by remember { DriveStore.data(context) }.collectAsState(initial = DriveState())
+    val drive by remember { Backups.drive(context) }.collectAsState()
     RestoreDialogs(status, drive.sync)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),

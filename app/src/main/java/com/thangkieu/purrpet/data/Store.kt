@@ -3,9 +3,7 @@ package com.thangkieu.purrpet.data
 import android.content.Context
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStore
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.core.markedSince
@@ -16,7 +14,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -63,27 +60,10 @@ object Store {
             val before = saved.prepared(now)
             change(before).markedSince(before, now).also { changed = it.syncState() != before.syncState() }
         }
-        if (changed && DriveStore.get(context).sync) DriveWorker.soon(context)
+        if (changed) Backups.pets(context).drive.changed()
         return state
     }
 
     /** The store as it is, for sync and restore, which bring times of their own. */
     fun raw(context: Context): Kept<AppState> = InStore(context.applicationContext.appStore)
-}
-
-/** What this phone remembers about Drive. Android's own backup leaves it out, so a new phone gets a name and a sync file of its own. */
-object DriveStore {
-    @Volatile private var store: DataStore<DriveState>? = null
-
-    private fun of(context: Context): DataStore<DriveState> = store ?: synchronized(this) {
-        store ?: DataStoreFactory.create(
-            JsonFile(DriveState.serializer(), DriveState(), "the Drive settings"),
-            // Nothing in it is worth more than a working app: you connect again.
-            ReplaceFileCorruptionHandler { DriveState() },
-        ) { File(context.applicationContext.noBackupFilesDir, "drive.json") }.also { store = it }
-    }
-
-    fun data(context: Context): Flow<DriveState> = of(context).data
-    suspend fun get(context: Context): DriveState = data(context).first()
-    fun kept(context: Context): Kept<DriveState> = InStore(of(context))
 }

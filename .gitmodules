@@ -1,3 +1,3 @@
-[submodule "libs/purr-journal"]
-	path = libs/purr-journal
-	url = https://github.com/thangkieu/purr-journal.git
+[submodule "libs/purr-components"]
+	path = libs/purr-components
+	url = https://github.com/thangkieu/purr-components.git

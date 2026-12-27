@@ -13,16 +13,11 @@ import com.thangkieu.purrpet.core.Species
 import com.thangkieu.purrpet.core.markedSince
 import com.thangkieu.purrpet.core.prepared
 import com.thangkieu.purrpet.core.syncState
-import com.thangkieu.purrpet.data.Access
 import com.thangkieu.purrpet.data.BackupProblem
 import com.thangkieu.purrpet.data.CoverKeeper
-import com.thangkieu.purrpet.data.DriveApi
-import com.thangkieu.purrpet.data.DriveAuth
-import com.thangkieu.purrpet.data.DriveEngine
-import com.thangkieu.purrpet.data.DriveFile
-import com.thangkieu.purrpet.data.DriveState
 import com.thangkieu.purrpet.data.GoBack
 import com.thangkieu.purrpet.data.Kept
+import com.thangkieu.purrpet.data.PetDrive
 import com.thangkieu.purrpet.data.ZipBackup
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -30,16 +25,25 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import uk.purrspective.drive.DriveAccess
+import uk.purrspective.drive.DriveAuth
+import uk.purrspective.drive.DriveFile
+import uk.purrspective.drive.DriveState
+import uk.purrspective.drive.FileDriveStore
+import uk.purrspective.drive.PurrDrive
+import uk.purrspective.drive.SafetyCopies
+import uk.purrspective.drive.testing.FakeDrive
 import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 
 /** Backup, restore and sync from start to end, with a few pretend phones sharing one stand-in for Google Drive. */
 class DriveTest {
     @get:Rule val temp = TemporaryFolder()
-    private val drive = FakeDrive()
     private var now = 1_790_000_000_000L
     private val cat = Species.Cat.first
 
@@ -61,17 +65,27 @@ class DriveTest {
         override suspend fun show(covers: SavedCovers) { now = covers }
     }
 
-    private inner class Phone(val name: String = "Phone") : Access {
+    @Before fun emptyDrive() = FakeDrive.clear()
+
+    private val backups get() = FakeDrive.files.values.filter { ZipBackup.isBackup(it.name) }
+
+    private inner class Phone(val name: String = "Phone", earlier: String? = null) : DriveAccess {
         val app = InMemory(AppState())
-        val own = InMemory(DriveState())
+        val own = FileDriveStore(File(temp.newFolder(), "drive.json"))
+        val memory = File(temp.newFolder(), "memory.json")
+        var offline = false
+        var noUploads = false
+        val state get() = own.state.value
         var token = "good"
         var answer: DriveAuth? = null
         val copies = GoBack(temp.newFolder())
         val covers = CoverFolder(temp.newFolder())
         val scratch = temp.newFolder()
-        val engine = DriveEngine(app, own, this, copies, covers, scratch, { name }, { now }) { DriveApi(it, drive::open) }
+        val engine = PetDrive(app, own, this, copies, covers, memory, scratch, { name }, earlierDevice = { earlier }, clock = { now }, open = { if (offline || (noUploads && "/upload/" in it.path)) throw IOException("offline") else FakeDrive.open(it) })
+        val drive = engine.drive
 
-        override suspend fun authorize(email: String?, pick: Boolean) = answer ?: DriveAuth.Token(token)
+        override suspend fun disconnect() {}
+        override suspend fun authorize(pick: Boolean) = answer ?: DriveAuth.Token(token)
         override suspend fun forget(token: String) { this.token = "good" }
 
         /** A change you make, as the app saves it. */
@@ -84,10 +98,10 @@ class DriveTest {
         suspend fun remove(name: String) = edit { st -> st.without(st.pets.entries.single { it.value.name == name }.key) }
         fun names() = app.value.pets.values.map { it.name }.sorted()
         fun copy() = Backup.of(app.value, now)
-        suspend fun connect() = engine.connect("good")
-        suspend fun sync(): String? { now += 1_000; return engine.sync() }
-        suspend fun backUp(): String? { now += 1_000; return engine.backUp("good") }
-        suspend fun backups() = engine.backups("good")
+        suspend fun connect() = drive.connect("good")
+        suspend fun sync(): String? { now += 1_000; return drive.syncNow() }
+        suspend fun backUp(): String? { now += 1_000; return drive.backUp("good", automatic = false) }
+        suspend fun backups() = drive.list("good").getOrThrow()
         suspend fun goBack() = engine.goBack(copies.newest()!!)
     }
 
@@ -104,9 +118,9 @@ class DriveTest {
         assertEquals(listOf("Bo", "Mimi"), empty.names())
         agree(a, b, empty)
         // Each writes only its own file, and an empty phone makes no backup.
-        assertEquals(3, drive.syncFiles.size)
-        assertEquals(2, drive.backups.size)
-        assertEquals("me@example.com", empty.own.value.email)
+        assertEquals(3, FakeDrive.syncFiles.size)
+        assertEquals(2, backups.size)
+        assertEquals("me@example.com", empty.state.email)
 
         empty.edit { st -> st.withPet(st.pets.entries.single { it.value.name == "Mimi" }.key) { it.copy(lastMove = PetMove.Flip).care(Care.Feed, now, ZoneId.of("Asia/Singapore")) } }
         b.remove("Bo")
@@ -121,7 +135,7 @@ class DriveTest {
         a.add("Mimi")
         a.connect(); b.connect(); a.sync(); b.sync()
         // Any upload would now fail.
-        drive.failUploads = 500
+        a.noUploads = true; b.noUploads = true
         assertNull(a.sync())
         assertNull(b.sync())
         assertNull(a.sync())
@@ -133,47 +147,48 @@ class DriveTest {
         assertNull(full.backUp())
         val other = Phone("Tablet")
         other.add("Only one")
+        assertNull(other.connect())
         repeat(7) { assertNull(other.backUp()) }
-        assertEquals(listOf(1, 1, 1, 1, 1, 3), other.backups().map { it.pets })
+        assertEquals(listOf(1, 1, 1, 1, 1, 3), other.backups().map { it.labels["pets"]?.toInt() })
         assertEquals(listOf(true, true, true, true, true, false), other.backups().map { it.here })
         assertEquals("Thang's phone", other.backups().last().device)
-        assertEquals(DriveApi.KEEP, other.own.value.copies)
+        assertEquals(PurrDrive.KEEP, other.state.copies)
     }
 
     @Test fun aFailedUploadDeletesNothing() = runBlocking {
         val a = Phone()
         a.add("Mimi")
         repeat(5) { assertNull(a.backUp()) }
-        val before = drive.files.keys.toList()
-        drive.failUploads = 507
+        val before = FakeDrive.files.keys.toList()
+        FakeDrive.refuse = { 507 to "backendError" }
         assertTrue("507" in a.backUp()!!)
-        assertEquals(before, drive.files.keys.toList())
+        assertEquals(before, FakeDrive.files.keys.toList())
     }
 
     @Test fun theWeeklyBackupWaitsAWeekAndSkipsAnEmptyApp() = runBlocking {
         val a = Phone()
         assertNull(a.connect())
-        a.engine.weeklyIfDue()
-        assertEquals(0, drive.backups.size)
-        assertEquals(0, a.own.value.fails)
+        a.drive.weeklyIfDue()
+        assertEquals(0, backups.size)
+        assertEquals(0, a.state.misses)
         a.add("Mimi")
-        a.engine.weeklyIfDue()
-        assertEquals(1, drive.backups.size)
-        now += DriveEngine.WEEK_MS - 1
-        a.engine.weeklyIfDue()
-        assertEquals(1, drive.backups.size)
+        a.drive.weeklyIfDue()
+        assertEquals(1, backups.size)
+        now += WEEK - 1
+        a.drive.weeklyIfDue()
+        assertEquals(1, backups.size)
         now += 1
         a.answer = DriveAuth.Failed("no")
-        a.engine.weeklyIfDue()
-        a.engine.weeklyIfDue()
-        assertEquals(2, a.own.value.fails)
+        a.drive.weeklyIfDue()
+        a.drive.weeklyIfDue()
+        assertEquals(2, a.state.misses)
         a.answer = null
-        a.engine.weeklyIfDue()
-        assertEquals(2 to 0, drive.backups.size to a.own.value.fails)
-        now += DriveEngine.WEEK_MS
-        a.engine.setWeekly(false)
-        a.engine.weeklyIfDue()
-        assertEquals(2, drive.backups.size)
+        a.drive.weeklyIfDue()
+        assertEquals(2 to 0, backups.size to a.state.misses)
+        now += WEEK
+        a.drive.setWeekly(false)
+        a.drive.weeklyIfDue()
+        assertEquals(2, backups.size)
     }
 
     @Test fun aBackupRestoresOnANewPhoneWithEverythingInIt() = runBlocking {
@@ -184,7 +199,7 @@ class DriveTest {
         assertNull(a.backUp())
         val b = Phone()
         val file = b.backups().single()
-        assertEquals(6, file.gifts)
+        assertEquals(6, file.labels["gifts"]?.toInt())
         val backup = b.engine.read("good", file)
         assertEquals(6, backup.giftCount)
         b.engine.restore(backup)
@@ -239,8 +254,8 @@ class DriveTest {
         assertTrue(runCatching { a.engine.restore(backup, media) }.isFailure)
         assertEquals(listOf("Miu"), a.names())
         assertNull(a.copies.newest())
-        drive.offline = true
-        assertTrue(runCatching { a.engine.read("good", DriveFile("file2", "x", 0, null, null, null, true), media) }.isFailure)
+        a.offline = true
+        assertTrue(runCatching { a.engine.read("good", DriveFile("file2", "x", 0), media) }.isFailure)
         assertEquals(emptyList<File>(), a.scratch.listFiles()!!.toList())
     }
 
@@ -278,11 +293,11 @@ class DriveTest {
         b.rename("Old", "New")
         b.add("Extra")
         b.sync(); a.sync()
-        a.engine.syncOff()
+        a.drive.turnSyncOff()
         now += 1_000
         a.engine.restore(backup)
         assertEquals(listOf("Old"), a.names())
-        assertNull(a.engine.syncOn("good"))
+        assertNull(a.drive.turnSyncOn("good"))
         b.sync()
         assertEquals(listOf("Extra", "New"), a.names())
         agree(a, b)
@@ -300,7 +315,7 @@ class DriveTest {
         assertEquals(listOf("Mine"), a.names())
         assertNull(a.copies.newest())
         repeat(8) { now += 1; a.engine.restore(backupOf("Pet $it")) }
-        repeat(GoBack.KEEP) { a.goBack() }
+        repeat(SafetyCopies.KEEP) { a.goBack() }
         assertEquals(listOf("Pet 2"), a.names())
         assertNull(a.copies.newest())
     }
@@ -330,7 +345,7 @@ class DriveTest {
         val (a, b, c) = List(3) { Phone() }
         a.add("From A")
         a.connect()
-        val file = drive.syncFiles.single()
+        val file = FakeDrive.syncFiles.single()
         c.add("From C")
         c.connect()
         file.body = file.body.copyOf(file.body.size / 2)
@@ -338,14 +353,14 @@ class DriveTest {
         b.add("From B")
         val problem = b.connect()
         assertTrue(file.name in problem!!)
-        assertEquals(problem, b.own.value.syncProblem)
-        assertEquals(0L, b.own.value.syncedAt)
+        assertEquals(problem, b.state.problem)
+        assertEquals(0L, b.state.syncedAt)
         assertTrue("From C" in b.names())
-        assertEquals(3, drive.syncFiles.size)
+        assertEquals(3, FakeDrive.syncFiles.size)
         assertNotNull(b.sync())
         assertNull(a.sync())
         assertNull(b.sync())
-        assertNull(b.own.value.syncProblem)
+        assertNull(b.state.problem)
         assertEquals(listOf("From A", "From B", "From C"), b.names())
     }
 
@@ -353,23 +368,23 @@ class DriveTest {
         val (a, b) = List(2) { Phone() }
         a.add("Mimi")
         a.connect()
-        drive.syncFiles.single().let { it.body = it.body.decodeToString().replace("\"format\":1", "\"format\":2").encodeToByteArray() }
-        assertEquals(DriveEngine.NEWER, b.connect())
+        FakeDrive.syncFiles.single().let { it.body = it.body.decodeToString().replace("\"format\":1", "\"format\":2").encodeToByteArray() }
+        assertEquals("One of your devices has a newer Purr Pet. Update Purr Pet on this phone to get its changes.", b.connect())
     }
 
     @Test fun aTokenThatRanOutIsReplacedAndBeingOfflineIsSaid() = runBlocking {
         val a = Phone()
         a.add("Mimi")
         a.connect()
-        drive.stale += "old"
+        FakeDrive.refuse = { if (it == "old") 401 to "authError" else null }
         a.token = "old"
         assertNull(a.sync())
         a.token = "old"
-        assertNull(a.engine.backUp("old"))
-        drive.offline = true
+        assertNull(a.drive.backUp("old", automatic = false))
+        a.offline = true
         assertTrue("connection" in a.sync()!!)
-        assertTrue(runCatching { a.backups() }.exceptionOrNull() is BackupProblem)
-        drive.offline = false
+        assertTrue("connection" in runCatching { a.backups() }.exceptionOrNull()!!.message!!)
+        a.offline = false
         assertNull(a.sync())
     }
 
@@ -377,19 +392,40 @@ class DriveTest {
         val a = Phone()
         a.add("Mimi")
         a.connect()
-        val device = a.own.value.device
-        a.engine.disconnect()
-        assertEquals(DriveState(device = device), a.own.value)
+        a.drive.disconnect()
+        assertEquals(DriveState(), a.state)
         assertEquals(listOf("Mimi"), a.names())
         a.add("Momo")
         assertNull(a.sync())
-        assertFalse("Momo" in drive.syncFiles.single().body.decodeToString())
+        assertFalse("Momo" in FakeDrive.syncFiles.single().body.decodeToString())
         assertNull(a.connect())
-        assertEquals(1, drive.syncFiles.size)
+        assertEquals(1, FakeDrive.syncFiles.size)
     }
 
-    @Test fun aLongPhoneNameFitsInItsLabel() {
-        assertEquals("Thang's phone", DriveApi.labelFor("Thang's phone"))
-        assertEquals("🐱".repeat(25), DriveApi.labelFor("🐱".repeat(60)))
+    /** The test builds before the shared library wrote these labels, and the same sync text. */
+    @Test fun aPhoneFromAnEarlierTestBuildKeepsItsFilesInDrive() = runBlocking {
+        val before = Phone(earlier = "phone-1")
+        before.add("Mimi")
+        assertNull(before.connect())
+        val sync = FakeDrive.syncFiles.single()
+        assertEquals(listOf("purrpet", "purrpet-sync", "phone-1"), listOf("app", "kind", "device").map { sync.label(it) })
+        assertEquals("purrpet-sync-phone-1.json", sync.name)
+        assertEquals("Purr Pet backups", FakeDrive.files.values.single { it.isFolder }.name)
+        val backup = backups.single()
+        assertEquals(listOf("purrpet", "backup", "1", "0", "phone-1", "Phone"), listOf("app", "kind", "pets", "gifts", "device", "deviceName").map { backup.label(it) })
+
+        val updated = Phone(earlier = "phone-1")
+        updated.add("Momo")
+        assertNull(updated.connect())
+        assertEquals(1, FakeDrive.syncFiles.size)
+        assertTrue(updated.backups().all { it.here })
+        // Another phone still reads the file.
+        val other = Phone()
+        assertNull(other.connect())
+        assertEquals(listOf("Momo"), other.names())
+    }
+
+    private companion object {
+        const val WEEK = 7L * 24 * 60 * 60 * 1000
     }
 }

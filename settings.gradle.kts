@@ -10,11 +10,16 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // The Drive library shared by the Purr apps.
+        maven {
+            url = uri("https://raw.githubusercontent.com/thangkieu/purr-components/maven")
+            content { includeGroup("uk.purrspective") }
+        }
     }
 }
 rootProject.name = "PurrPet"
 include(":app")
 
-// The covers shared by the Purr apps, from the Purr Journal repository. See libs/purr-journal/covers/README.md.
+// The covers shared by the Purr apps, from the Purr components repository. See libs/purr-components/README.md.
 include(":covers")
-project(":covers").projectDir = file("libs/purr-journal/covers")
+project(":covers").projectDir = file("libs/purr-components/covers")

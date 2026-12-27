@@ -21,8 +21,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.thangkieu.purrpet.core.AppState
 import com.thangkieu.purrpet.data.Backups
 import com.thangkieu.purrpet.data.Covers
-import com.thangkieu.purrpet.data.DriveStore
-import com.thangkieu.purrpet.data.DriveWorker
 import com.thangkieu.purrpet.data.Store
 import com.thangkieu.purrpet.ui.PurrPetApp
 import com.thangkieu.purrpet.ui.PurrPetTheme
@@ -42,16 +40,16 @@ class MainActivity : ComponentActivity() {
         val first = runCatching { runBlocking { Store.get(this@MainActivity) } }.getOrDefault(AppState())
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                if (!DriveStore.get(this@MainActivity).connected) return@repeatOnLifecycle
-                DriveWorker.keepGoing(this@MainActivity)
-                Backups.engine(this@MainActivity).weeklyIfDue()
+                val drive = Backups.pets(this@MainActivity).drive
+                drive.keepSyncing()
+                drive.weeklyIfDue()
             }
         }
         lifecycleScope.launch {
             // While you're looking, it keeps up with your other phones.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    Backups.sync(this@MainActivity)
+                    Backups.pets(this@MainActivity).drive.syncNow()
                     delay(60_000)
                 }
             }

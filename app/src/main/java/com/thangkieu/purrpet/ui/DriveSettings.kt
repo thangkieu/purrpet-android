@@ -31,11 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.thangkieu.purrpet.data.BackupPlace
 import com.thangkieu.purrpet.data.BackupStatus
 import com.thangkieu.purrpet.data.Backups
-import com.thangkieu.purrpet.data.DriveApi
-import com.thangkieu.purrpet.data.DriveFile
-import com.thangkieu.purrpet.data.DriveState
 import com.thangkieu.purrpet.data.DriveStep
+import com.thangkieu.purrpet.data.PetDrive
 import com.thangkieu.purrpet.data.Waiting
+import uk.purrspective.drive.DriveFile
+import uk.purrspective.drive.DriveState
+import uk.purrspective.drive.PurrDrive
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -57,7 +58,7 @@ internal fun DriveSettings(drive: DriveState, status: BackupStatus) {
     if (!drive.connected) {
         Hint(
             "Keeps your pets the same on every phone you connect to the same Google account, and saves a backup each week, with your covers. " +
-                "It all stays in a folder called ${DriveApi.FOLDER} in your own Drive. Purr Pet can only see the files it made there.",
+                "It all stays in a folder called ${PetDrive.APP.folder} in your own Drive. Purr Pet can only see the files it made there.",
         )
         Progress(status, BackupPlace.Drive)
         Button(enabled = free, onClick = { start(DriveStep.Connect) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Connect Google Drive") }
@@ -72,14 +73,14 @@ internal fun DriveSettings(drive: DriveState, status: BackupStatus) {
         drive.sync, free,
     ) { if (it) start(DriveStep.SyncOn) else Backups.syncOff(context) }
     if (drive.sync) {
-        drive.syncProblem?.let { Note(it) }
+        drive.problem?.let { Note(it) }
         ActionRow("Sync now", if (drive.syncedAt > 0) "Last synced: ${whenText(drive.syncedAt)}" else "Not synced yet", free) { start(DriveStep.SyncNow) }
     }
-    SwitchRow("Back up every week", "Keeps the last ${DriveApi.KEEP} backups from this phone.", drive.weekly, free) { Backups.weekly(context, it) }
-    if (drive.fails >= 2) Note("The weekly backup didn't go through. Purr Pet keeps trying, or tap Back up now.")
+    SwitchRow("Back up every week", "Keeps the last ${PurrDrive.KEEP} backups from this phone.", drive.weekly, free) { Backups.weekly(context, it) }
+    if (drive.misses >= 2) Note("The weekly backup didn't go through. Purr Pet keeps trying, or tap Back up now.")
     ActionRow(
         "Back up now",
-        if (drive.backedUpAt > 0) "Last: ${whenText(drive.backedUpAt)} · ${plural(drive.copies, "copy", "copies")} from this phone" else "No backup from this phone yet",
+        if (drive.savedAt > 0) "Last: ${whenText(drive.savedAt)} · ${plural(drive.copies, "copy", "copies")} from this phone" else "No backup from this phone yet",
         free,
     ) { start(DriveStep.BackUp) }
     ActionRow("Restore from Drive", "Pick a backup. You see what's in it before anything changes.", free) { start(DriveStep.Restore) }
@@ -115,7 +116,7 @@ internal fun PickBackupDialog(backups: List<DriveFile>, onClose: () -> Unit, onP
     text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             backups.forEach { f ->
-                val inside = listOfNotNull(f.pets?.let { plural(it, "pet") }, f.gifts?.let { plural(it, "gift") }).joinToString(" · ")
+                val inside = listOfNotNull(f.count("pets")?.let { plural(it, "pet") }, f.count("gifts")?.let { plural(it, "gift") }).joinToString(" · ")
                 val from = if (f.here) "This phone" else f.device ?: "Another phone"
                 ActionRow(whenText(f.createdAt), listOf(from, inside).filter { it.isNotEmpty() }.joinToString("\n"), true) { onPick(f) }
             }
@@ -168,5 +169,7 @@ internal fun ActionRow(title: String, about: String, enabled: Boolean, onClick: 
     }
 
 private fun plural(n: Int, one: String, many: String = "${one}s") = "$n ${if (n == 1) one else many}"
+
+private fun DriveFile.count(label: String) = labels[label]?.toIntOrNull()
 
 private fun whenText(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMM yyyy, h:mm a"))

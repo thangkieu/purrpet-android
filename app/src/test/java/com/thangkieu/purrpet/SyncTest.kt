@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uk.purrspective.drive.SyncRead
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
@@ -177,21 +178,21 @@ class SyncTest {
             assertEquals("seed $seed", 1, phones.map { it.syncState() }.toSet().size)
             phones.forEach { p ->
                 assertEquals("seed $seed", p, p.markedSince(p, now + hour))
-                assertEquals(SyncFormat.Read.Good(p.syncState()), SyncFormat.read(SyncFormat.write(p.syncState())))
+                assertEquals(SyncRead.Good(p.syncState()), SyncFormat.read(SyncFormat.write(p.syncState())))
             }
         }
     }
 
     @Test fun aFileThatCantBeReadSaysWhy() {
         val good = SyncFormat.write(withCat().syncState())
-        assertEquals(SyncFormat.Read.Damaged, SyncFormat.read(good.dropLast(20)))
-        assertEquals(SyncFormat.Read.Damaged, SyncFormat.read(""))
-        assertEquals(SyncFormat.Read.Damaged, SyncFormat.read("""{"app":"purrdo","format":1}"""))
-        assertEquals(SyncFormat.Read.Damaged, SyncFormat.read(good.replace("need/Feed", "seen/Eat")))
-        assertEquals(SyncFormat.Read.Newer, SyncFormat.read(good.replace("\"format\":1", "\"format\":2")))
-        assertEquals(SyncFormat.Read.Newer, SyncFormat.read(good.replace("\"species\":\"Cat\"", "\"species\":\"Crab\"")))
+        assertEquals(SyncRead.Damaged, SyncFormat.read(good.dropLast(20)))
+        assertEquals(SyncRead.Damaged, SyncFormat.read(""))
+        assertEquals(SyncRead.Damaged, SyncFormat.read("""{"app":"purrdo","format":1}"""))
+        assertEquals(SyncRead.Damaged, SyncFormat.read(good.replace("need/Feed", "seen/Eat")))
+        assertEquals(SyncRead.Newer, SyncFormat.read(good.replace("\"format\":1", "\"format\":2")))
+        assertEquals(SyncRead.Newer, SyncFormat.read(good.replace("\"species\":\"Cat\"", "\"species\":\"Crab\"")))
         val state = withCat().syncState()
-        assertEquals(SyncFormat.Read.Newer, SyncFormat.read(SyncFormat.write(state.copy(shelf = mapOf("gift/Pearl" to Mark(1, "1"))))))
+        assertEquals(SyncRead.Newer, SyncFormat.read(SyncFormat.write(state.copy(shelf = mapOf("gift/Pearl" to Mark(1, "1"))))))
     }
 
     @Test fun mergingTwiceChangesNothing() {

@@ -41,7 +41,7 @@ Purr Pet asks Google only for `drive.file`, so it sees the folder "Purr Pet back
 
 ### How sync works
 
-Each phone writes one sync file of its own and reads the others' (`core/Sync.kt`, `data/DriveEngine.kt`). A pet has a shared id, and each thing about it (its name, each need, each gift, each move, its care days) has the time it last changed. The later change to each thing wins, so stroking a pet on one phone doesn't undo the meal it had on another. Removed pets are remembered too, so they don't come back. A new pet, gift or move makes older versions ask for an update instead of guessing.
+Each phone writes one sync file of its own and reads the others' (`core/Sync.kt`, `data/PetDrive.kt`). Signing in, uploads, the schedule and the messages come from [the Drive library](https://github.com/thangkieu/purr-components/tree/main/drive) the Purr apps share. A pet has a shared id, and each thing about it (its name, each need, each gift, each move, its care days) has the time it last changed. The later change to each thing wins, so stroking a pet on one phone doesn't undo the meal it had on another. Removed pets are remembered too, so they don't come back. A new pet, gift or move makes older versions ask for an update instead of guessing.
 
 ### Google Cloud, once
 
@@ -92,7 +92,7 @@ git clone --recurse-submodules https://github.com/thangkieu/purrpet-android.git
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The covers come from the library the Purr apps share, in the [Purr Journal](https://github.com/thangkieu/purr-journal) repository. It's here as the submodule `libs/purr-journal`, which stays at one version until you update it. In a clone without it, run `git submodule update --init`. The release build leaves out unused library code (`app/proguard-rules.pro`).
+The covers come from the library the Purr apps share, in the [Purr components](https://github.com/thangkieu/purr-components) repository. It's here as the submodule `libs/purr-components`, which stays at one version until you update it. In a clone without it, run `git submodule update --init`. The release build leaves out unused library code (`app/proguard-rules.pro`).
 
 Needs JDK 17 or newer and the Android SDK (API 37). A build made this way is signed with your own computer's debug key, so it can't install over a downloaded Purr Pet.
 

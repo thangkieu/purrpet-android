@@ -8,10 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -51,15 +55,16 @@ import java.time.ZoneId
 
 /** Your pets and how they are, a way in to the page of each, and a way to add one or put one on the home screen, where you look after it. */
 @Composable
-fun HomeScreen(state: AppState, now: Long) {
+fun HomeScreen(state: AppState, now: Long, cover: HomeCover, onCovers: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var settings by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())) {
-        ScreenTitle("Purr Pet", "A little friend on your home screen", onSettings = { settings = true })
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PurrCover()
+    val scroll = rememberScrollState()
+    // The page begins under the slim bar, with room for the rest of the cover, so nothing you scroll to hides behind it.
+    Column(Modifier.fillMaxSize().padding(top = slimBar()).verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+        Spacer(Modifier.height(cover.height - slimBar()))
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Section("Your pets") {
                 if (state.pets.isEmpty()) {
                     Hint("No pets yet. Add one here, then put it on your home screen.")
@@ -82,7 +87,15 @@ fun HomeScreen(state: AppState, now: Long) {
             }
         }
     }
-    if (settings) SettingsSheet(state.themeMode, onClose = { settings = false })
+    CoverHeader(cover, scroll, onCovers, onSettings = { settings = true })
+    if (settings) SettingsSheet(
+        state.themeMode,
+        onCovers = {
+            settings = false
+            onCovers()
+        },
+        onClose = { settings = false },
+    )
 }
 
 @Composable

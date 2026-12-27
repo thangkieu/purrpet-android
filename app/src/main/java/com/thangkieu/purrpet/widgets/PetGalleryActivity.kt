@@ -57,6 +57,7 @@ import com.thangkieu.purrpet.ui.RemoveDialog
 import com.thangkieu.purrpet.ui.RenameDialog
 import com.thangkieu.purrpet.ui.Section
 import com.thangkieu.purrpet.ui.StartOverDialog
+import com.thangkieu.purrpet.ui.coverSeed
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -74,7 +75,7 @@ class PetGalleryActivity : ComponentActivity() {
         setContent {
             val state by remember { Store.data(this) }.collectAsState(initial = null)
             val s = state ?: return@setContent
-            PurrPetTheme(s.themeMode.isDark(isSystemInDarkTheme())) {
+            PurrPetTheme(s.themeMode.isDark(isSystemInDarkTheme()), coverSeed()) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val pet = s.pets[id]
                     when {

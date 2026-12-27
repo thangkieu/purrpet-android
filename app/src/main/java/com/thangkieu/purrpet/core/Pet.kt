@@ -168,6 +168,10 @@ data class Pet(
     val testRoom: Festival? = null,
     /** For testing only: every tap brings the surprise, also at night. */
     val testSurprise: Boolean = false,
+    /** The shared id that ties this pet together on your phones. Blank until it is first saved. */
+    val uid: String = "",
+    /** When each thing about it last changed, for sync. The rest of the pet is always what these say. */
+    val marks: Map<String, Mark> = emptyMap(),
 ) {
     val stage: Stage
         get() = when {
@@ -212,7 +216,7 @@ data class Pet(
 
     /** A baby again, as on its first day. Only its name and gallery stay. */
     fun startOver(now: Long): Pet =
-        Pet(species, name, savedAt = now, gifts = gifts, treatYear = treatYear, seen = seen, grownTo = maxOf(stage, grownTo))
+        Pet(species, name, savedAt = now, gifts = gifts, treatYear = treatYear, seen = seen, grownTo = maxOf(stage, grownTo), uid = uid, marks = marks)
 
     /**
      * A tap on one of the buttons at [now]. It also counts towards today's care day. Where the widget [canHide] it,

@@ -13,14 +13,18 @@ import com.thangkieu.purrpet.data.BackupProblem
 import com.thangkieu.purrpet.data.ZipBackup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** The backup file: Purr Pet's own, and the one from Purr Widgets that pets move here with. */
 class ZipBackupTest {
+    @get:Rule val temp = TemporaryFolder()
     private val state = AppState(
         themeMode = ThemeMode.Dark,
         pets = mapOf(Species.Cat.first to Pet(Species.Cat, "Mimi", careDays = 9, savedAt = 5, gifts = linkedMapOf(Gift.Shell to 3), treatYear = mapOf(Gift.National to 2026), seen = setOf(PetMove.Flip), grownTo = Stage.Adult), Species.Fish.first to Pet(Species.Fish, "Bubbles", savedAt = 6), PetId("Cat 2") to Pet(Species.Cat, "Momo", savedAt = 7)),
@@ -66,6 +70,23 @@ class ZipBackupTest {
         val after = read(zip("purrpet-backup.json", """{"version":1,"madeAt":1,"themeMode":"Light","pets":{"Dog":{"species":"Dog","name":"Bo","careDays":4,"lastMove":"Run"}},"gifts":{"Bell":2},"treatYear":{"Christmas":2026}}""")).over(AppState())
         assertEquals(Pet(Species.Dog, "Bo", careDays = 4, lastMove = PetMove.Run), after.pets.getValue(Species.Dog.first))
         assertEquals(mapOf(Gift.Bell to 2), after.gifts)
+    }
+
+    @Test fun onlyTheFilesOfItsOwnCoversAreTaken() {
+        val folder = temp.newFolder()
+        val bytes = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                fun put(name: String, text: String) { zip.putNextEntry(ZipEntry(name)); zip.write(text.encodeToByteArray()); zip.closeEntry() }
+                put("purrpet-backup.json", """{"version":3,"madeAt":1,"homeCovers":{"covers":[{"id":"cover_1"},{"id":"../out"}]}}""")
+                put("covers/cover_1.jpg", "yes")
+                put("covers/cover_2.jpg", "not listed")
+                put("covers/../out.jpg", "outside")
+                put("covers/cover_1.txt", "not a picture")
+            }
+        }.toByteArray()
+        assertEquals(2, ZipBackup.read(ByteArrayInputStream(bytes), folder).homeCovers!!.covers.size)
+        assertEquals(listOf("cover_1.jpg"), folder.listFiles()!!.map { it.name })
+        assertEquals("yes", File(folder, "cover_1.jpg").readText())
     }
 
     @Test fun aFileWithoutPetsIsRefusedSoItWipesNothing() {

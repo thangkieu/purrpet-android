@@ -1,6 +1,5 @@
 package com.thangkieu.purrpet.ui
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -21,15 +18,11 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,34 +37,41 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import com.thangkieu.purrpet.core.ThemeMode
-import com.thangkieu.purrpet.data.FileBackup
+import com.thangkieu.purrpet.data.BackupPlace
+import com.thangkieu.purrpet.data.BackupStatus
+import com.thangkieu.purrpet.data.Backups
 import com.thangkieu.purrpet.data.Store
+import com.thangkieu.purrpet.data.ZipBackup
 import com.thangkieu.purrpet.widgets.PetWidget
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** Settings, on the page's ground so each section's card stands out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(mode: ThemeMode, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.background) { SettingsContent(mode) }
+fun SettingsSheet(mode: ThemeMode, onCovers: () -> Unit, onClose: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.background) { SettingsContent(mode, onCovers) }
 }
 
 @Composable
-internal fun SettingsContent(mode: ThemeMode) {
+internal fun SettingsContent(mode: ThemeMode, onCovers: () -> Unit) {
     val context = LocalContext.current
+    val status by Backups.status.collectAsState()
+    val drive by remember { Backups.drive(context) }.collectAsState()
+    RestoreDialogs(status, drive.sync)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
         ThemeSection(mode)
-        Section("Backup file") { BackupFileSettings() }
+        Section("Cover") { ActionRow("Your covers", "Photos and videos for the top of the app, and how they look.", true, onCovers) }
+        Section("Google Drive") { DriveSettings(drive, status) }
+        Section("Backup file") { BackupFileSettings(status) }
         Section("About") {
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             }
-            Hint("Purr Pet $version. Your pets stay on this phone, and the app never uses the internet.")
+            Hint("Purr Pet $version. Your pets and covers stay on this phone unless you connect Google Drive. Purr Pet uses the internet only for that.")
         }
         Credit(Modifier.fillMaxWidth().padding(top = 8.dp))
     }
@@ -104,37 +104,25 @@ private fun ThemeSection(mode: ThemeMode) {
 
 /** Your pets as one zip file: export it anywhere, import it on any phone. It also reads Purr Widgets' backup file. */
 @Composable
-private fun BackupFileSettings() {
+private fun BackupFileSettings(status: BackupStatus) {
     val context = LocalContext.current
-    val status by FileBackup.status.collectAsState()
-    var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val free = status.busy == null
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let { FileBackup.export(context, it) }
+        uri?.let { Backups.export(context, it) }
     }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked = it }
-    Hint("Your pets with their galleries, and the theme, in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
-    status.note?.let { Note(it) }
-    status.busy?.let {
-        Hint(it)
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { Backups.open(context, it) } }
+    Hint("Your pets with their galleries, your covers and the theme, in one zip file. Import also reads a backup file from Purr Widgets, to bring your pets over from there.")
+    Progress(status, BackupPlace.File)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // A phone without a file picker has nothing to open.
-        Button(enabled = status.busy == null, onClick = { runCatching { export.launch("purrpet-backup-${LocalDate.now()}.zip") } }) { Text("Export") }
-        OutlinedButton(enabled = status.busy == null, onClick = {
+        Button(enabled = free, onClick = { runCatching { export.launch(ZipBackup.fileName(System.currentTimeMillis())) } }) { Text("Export") }
+        OutlinedButton(enabled = free, onClick = {
             // Some file apps label a zip differently. Purr Pet checks what's inside.
             runCatching { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
         }) { Text("Import") }
     }
-    picked?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { picked = null },
-            title = { Text("Import this backup?") },
-            text = { Text("It replaces the pets, their galleries and the theme in Purr Pet.") },
-            confirmButton = { TextButton(onClick = { picked = null; FileBackup.import(context, uri) }) { Text("Import") } },
-            dismissButton = { TextButton(onClick = { picked = null }) { Text("Cancel") } },
-        )
-    }
+    val canGoBack = remember(status) { Backups.hasGoBack(context) }
+    if (canGoBack) ActionRow("Go back to before the restore", "Brings back the pets and covers you had before your last import or restore.", free) { Backups.openGoBack(context) }
 }
 
 /** The sign-off: "Made with ❤️ by thangkieu in Singapore" and the copyright line. */
